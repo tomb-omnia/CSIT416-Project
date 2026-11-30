@@ -3,7 +3,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, MessageSquare, PhoneCall } from 'lucide-react'
-import { useDemo, useMe, pushNotification } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
+import { incidentDupKey } from '../../lib/dedupe'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
 import { useForm } from '../../components/ui/useForm'
@@ -11,14 +13,14 @@ import { FieldGroup, TextArea, TextField } from '../../components/ui/Requirement
 import { Dialog, MessageDialog, ValidationSummaryDialog } from '../../components/ui/Dialog'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
-import { reportId } from '../../lib/ids'
-import { nowIso, toDateTimeInput } from '../../lib/dates'
+import { toDateTimeInput } from '../../lib/dates'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 
 type IncidentType = '' | 'Phone Call' | 'Text Message'
 
 export default function ReportPhoneTextPage() {
-  const { state, mutate, simulate } = useDemo()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const form = useForm({ type: '' as IncidentType, phone: '', unknown: false, when: '', description: '' })
@@ -37,20 +39,26 @@ export default function ReportPhoneTextPage() {
     e.preventDefault()
     if (!form.submit(errors, { type: 'Incident type', phone: 'Phone number', when: 'Date and time', description: 'Description' })) return
     const phone = v.unknown ? null : v.phone.trim()
-    const dup = state.reports.some(
-      (r) => r.kind === 'incident' && r.reporter === me.username && r.incidentType === v.type && (r.phone ?? null) === phone && r.occurredAt.slice(0, 16) === new Date(v.when).toISOString().slice(0, 16) && r.description.trim() === v.description.trim(),
-    )
-    if (dup) return setDialog('duplicate')
+    const occurredAt = new Date(v.when).toISOString()
+    const incidentType = v.type as 'Phone Call' | 'Text Message'
+    // 6A2: checked before the save so the duplicate dialog shows first; the data layer (and the
+    // database's UNIQUE key in full mode) enforces it again.
+    const key = incidentDupKey(me.username, incidentType, phone, occurredAt, v.description)
+    if (state.reports.some((r) => r.kind === 'incident' && incidentDupKey(r.reporter, r.incidentType, r.phone, r.occurredAt, r.description) === key)) return setDialog('duplicate')
     setBusy(true)
     const res = await simulate('save')
-    setBusy(false)
-    if (res !== 'ok') return setDialog('failed')
-    const id = reportId(state.reports.map((r) => r.id))
-    mutate((s) => {
-      s.reports.push({ kind: 'incident', id, reporter: me.username, incidentType: v.type as 'Phone Call' | 'Text Message', phone, occurredAt: new Date(v.when).toISOString(), description: v.description, submittedAt: nowIso(), status: 'Pending Review' })
-      pushNotification(s, s.users.filter((u) => u.role === 'officer').map((u) => u.username), `New ${v.type.toLowerCase()} incident ${id} is pending review.`, '/security/incidents')
-    })
-    setDone(id)
+    if (res !== 'ok') {
+      setBusy(false)
+      return setDialog('failed')
+    }
+    try {
+      const { id } = await api.incidents.submit({ incidentType, phone, occurredAt, description: v.description })
+      setDone(id)
+    } catch (err) {
+      setDialog(isApiError(err, 'DUPLICATE') ? 'duplicate' : 'failed')
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (done)
