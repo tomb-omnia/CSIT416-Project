@@ -7,7 +7,8 @@ import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Ban, Lock, Megaphone, Plus, Target, Trash2, X } from 'lucide-react'
 import { LoadGate } from '../../components/ui/LoadGate'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -17,17 +18,11 @@ import { ConfirmDialog, MessageDialog, ValidationSummaryDialog } from '../../com
 import { PlainInput, PlainSelect, SelectField, TextArea, TextField } from '../../components/ui/RequirementField'
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
-import { fmtDate, fmtDateTime, nowIso } from '../../lib/dates'
-import { caseId, uid } from '../../lib/ids'
+import { fmtDate, fmtDateTime } from '../../lib/dates'
+import { FINDINGS_STATUSES, INDICATOR_KINDS, RELATIONS, SEVERITIES } from '../../lib/investigations'
 import { defang } from '../../store/mockRules'
 import { reportType } from '../email-defense/MyReportsPage'
-import type { CaseStatus, DemoState, Investigation, Report, Severity } from '../../store/types'
-
-const SEVERITIES: Severity[] = ['Low', 'Medium', 'High', 'Critical']
-
-function addTimeline(s: DemoState, id: string, by: string, text: string, auto = true) {
-  s.investigations.find((c) => c.id === id)?.timeline.push({ id: uid('t'), at: nowIso(), by, text, auto })
-}
+import type { CaseStatus, Investigation, Report, Severity } from '../../store/types'
 
 /** UC27 step 6: reported email, links, attachments, and other evidence for one linked report. */
 function Evidence({ id, r }: { id: string; r: Report | undefined }) {
@@ -94,10 +89,11 @@ export function InvestigationListPage() {
 }
 
 export function NewInvestigationPage() {
-  const { state, mutate, toast } = useDemo()
-  const me = useMe()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const [params] = useSearchParams()
+  const [busy, setBusy] = useState(false)
   const rep = state.reports.find((r) => r.id === params.get('report'))
   const form = useForm({
     title: rep ? (rep.kind === 'email' ? `Phishing email: ${rep.subject}` : `${rep.incidentType} scam reported by ${rep.reporter}`) : '',
@@ -105,21 +101,18 @@ export function NewInvestigationPage() {
     description: rep ? (rep.kind === 'email' ? `Opened from report ${rep.id}. Sender ${rep.sender}.` : `Opened from report ${rep.id}. ${rep.description}`) : '',
   })
   const errors = { title: V.lengthBetween('Title', form.values.title, 5, 100), description: V.lengthBetween('Description', form.values.description, 20, 1500) }
-  const create = () => {
+  const create = async () => {
     if (!form.submit(errors, { title: 'Title', description: 'Description' })) return
-    const id = caseId()
-    mutate((s) => {
-      const c: Investigation = {
-        id, title: form.values.title.trim(), severity: form.values.severity, description: form.values.description.trim(), status: 'Open', assignedTo: me.username, openedAt: nowIso(),
-        reportIds: rep ? [rep.id] : [], affectedUsers: rep ? [{ username: rep.reporter, relation: 'Reported' }] : [], timeline: [],
-        indicators: rep?.kind === 'email' ? [{ id: uid('i'), kind: 'Sender', value: rep.sender }, { id: uid('i'), kind: 'Domain', value: rep.sender.split('@')[1] ?? '' }] : rep?.kind === 'incident' && rep.phone ? [{ id: uid('i'), kind: 'Phone', value: rep.phone }] : [],
-      }
-      s.investigations.unshift(c)
-      addTimeline(s, id, me.username, rep ? `Investigation opened from report ${rep.id}.` : 'Investigation opened.')
-      pushAudit(s, me, 'Investigation Opened', id, { newValue: c.title })
-    })
-    toast(`Investigation ${id} opened.`)
-    nav(`/security/investigations/${id}`)
+    setBusy(true)
+    try {
+      const { id } = await api.investigations.open({ title: form.values.title, severity: form.values.severity, description: form.values.description, reportId: rep?.id })
+      toast(`Investigation ${id} opened.`)
+      nav(`/security/investigations/${id}`)
+    } catch (e) {
+      toast(isApiError(e) ? e.message : 'The investigation could not be opened. Please try again.', 'error')
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <>
@@ -134,7 +127,7 @@ export function NewInvestigationPage() {
             ))}
           </SelectField>
           <TextArea name="description" label="Description" rows={4} value={form.values.description} onChange={(e) => form.set('description', e.target.value)} status={form.status('description', errors.description)} base="Describe the incident in 20 to 1,500 characters." error={errors.description} />
-          <Button onClick={create}>Open Investigation</Button>
+          <Button onClick={create} loading={busy}>Open Investigation</Button>
         </div>
       </Card>
       <ValidationSummaryDialog items={form.summary?.items ?? null} onClose={form.closeSummary} />
@@ -144,8 +137,8 @@ export function NewInvestigationPage() {
 
 export function InvestigationCasePage() {
   const { caseId: id } = useParams()
-  const { state, mutate, toast, simulate } = useDemo()
-  const me = useMe()
+  const { state, toast, simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const c = state.investigations.find((x) => x.id === id)
   const [repId, setRepId] = useState('')
@@ -179,70 +172,55 @@ export function InvestigationCasePage() {
     const r = await simulate('save')
     setSaving(false)
     if (r !== 'ok') return setSaveFailed(true)
+    // UC27 9A1: with no new status selected, the current status is kept.
     const next = noteForm.values.status as CaseStatus | ''
-    upd((x, s) => {
-      addTimeline(s, c.id, me.username, `Findings: ${noteForm.values.note.trim()}`, false)
-      // UC27 9A1: with no new status selected, the current status is kept.
-      if (next && next !== x.status) {
-        addTimeline(s, c.id, me.username, `Status changed from ${x.status} to ${next}.`)
-        x.status = next
-      }
-      pushAudit(s, me, 'Investigation Updated', c.id, next && next !== c.status ? { oldValue: c.status, newValue: next } : {})
-    })
+    try {
+      await api.investigations.addFindings({ id: c.id, note: noteForm.values.note, status: next })
+    } catch (e) {
+      if (isApiError(e, 'CONFLICT') || isApiError(e, 'NOT_FOUND')) return toast(e.message, 'error')
+      return setSaveFailed(true)
+    }
     noteForm.reset({ note: '', status: '' })
     toast('Investigation results saved successfully.')
   }
-  const upd = (fn: (x: Investigation, s: DemoState) => void) =>
-    mutate((s) => {
-      const x = s.investigations.find((y) => y.id === c.id)
-      if (x) fn(x, s)
-    })
 
-  const linkReport = () => {
+  /** Run a case action; show its UC message on failure. */
+  const act = async (fn: () => Promise<unknown>, onError?: (msg: string) => void) => {
+    try {
+      await fn()
+      return true
+    } catch (e) {
+      const msg = isApiError(e) ? e.message : 'Unable to save your changes. Please try again.'
+      if (onError) onError(msg)
+      else toast(msg, 'error')
+      return false
+    }
+  }
+
+  const linkReport = async () => {
+    // The data layer repeats these checks; checking here keeps the message under the field.
     const err = V.reportIdSearch(repId)
     if (err) return setRepErr(err)
-    if (!state.reports.some((r) => r.id === repId.trim())) return setRepErr('No report found with that Report ID.')
-    if (c.reportIds.includes(repId.trim())) return setRepErr('This report is already linked.')
-    upd((x, s) => {
-      x.reportIds.push(repId.trim())
-      addTimeline(s, c.id, me.username, `Report ${repId.trim()} linked.`)
-    })
-    setRepId('')
-    setRepErr(null)
+    if (await act(() => api.investigations.linkReport({ id: c.id, reportId: repId.trim() }), setRepErr)) {
+      setRepId('')
+      setRepErr(null)
+    }
   }
   const firstDomain = c.indicators.find((i) => i.kind === 'Domain')?.value ?? ''
   const firstSender = c.indicators.find((i) => i.kind === 'Sender')?.value ?? ''
 
-  const requestRemedial = () => {
-    const users = c.affectedUsers.filter((u) => u.relation === 'Clicked').map((u) => u.username)
-    const list = users.length ? users : c.affectedUsers.map((u) => u.username)
-    upd((_, s) => {
-      // ASSUMPTION: officers cannot assign training (UC22 belongs to the Training Coordinator),
-      // so this action sends a request to Training Coordinators with the users prefilled.
-      pushNotification(s, s.users.filter((u) => u.role === 'trainer').map((u) => u.username), `Remedial training requested for ${list.join(', ')} (case ${c.id}).`, `/training/remedial?users=${list.join(',')}`)
-      addTimeline(s, c.id, me.username, `Remedial training requested for ${list.join(', ')}.`)
-    })
-    toast('Request sent to Training Coordinators.')
+  // ASSUMPTION: officers cannot assign training (UC22 belongs to the Training Coordinator),
+  // so this action sends a request to Training Coordinators with the users prefilled.
+  const requestRemedial = async () => {
+    if (await act(() => api.investigations.requestRemedial({ id: c.id }))) toast('Request sent to Training Coordinators.')
   }
 
-  const doClose = () => {
+  const doClose = async () => {
     setConfirmClose(false)
-    upd((x, s) => {
-      x.status = 'Closed'
-      x.resolution = closeForm.values.resolution.trim()
-      addTimeline(s, c.id, me.username, `Investigation closed. ${x.resolution}`)
-      const reporters: string[] = []
-      s.reports.forEach((r) => {
-        if (x.reportIds.includes(r.id) && !r.status.startsWith('Resolved')) {
-          r.status = 'Resolved'
-          reporters.push(r.reporter)
-        }
-      })
-      pushNotification(s, reporters, `The investigation into a report you submitted is complete. Thank you for using Phishguard.`, '/my-reports')
-      pushAudit(s, me, 'Investigation Closed', c.id, { oldValue: c.status, newValue: 'Closed' })
-    })
-    setClosing(false)
-    toast(`Investigation ${c.id} closed.`)
+    if (await act(() => api.investigations.close({ id: c.id, resolution: closeForm.values.resolution }))) {
+      setClosing(false)
+      toast(`Investigation ${c.id} closed.`)
+    }
   }
 
   const section = 'mb-6'
@@ -270,7 +248,7 @@ export function InvestigationCasePage() {
                 <label htmlFor="case-sev" className="font-medium">
                   Severity
                 </label>
-                <PlainSelect id="case-sev" className="w-32" value={c.severity} onChange={(e) => upd((x, s) => { x.severity = e.target.value as Severity; addTimeline(s, c.id, me.username, `Severity changed to ${e.target.value}.`) })}>
+                <PlainSelect id="case-sev" className="w-32" value={c.severity} onChange={(e) => act(() => api.investigations.setSeverity({ id: c.id, severity: e.target.value as Severity }))}>
                   {SEVERITIES.map((s) => <option key={s}>{s}</option>)}
                 </PlainSelect>
               </div>
@@ -319,7 +297,7 @@ export function InvestigationCasePage() {
                     <span className="font-mono">{i.kind === 'Phone' ? i.value : defang(i.value)}</span>
                   </span>
                   {!closed && (
-                    <button aria-label={`Remove ${i.value}`} onClick={() => upd((x) => { x.indicators = x.indicators.filter((y) => y.id !== i.id) })}>
+                    <button aria-label={`Remove ${i.value}`} onClick={() => act(() => api.investigations.removeIndicator({ id: c.id, indicatorId: i.id }))}>
                       <X className="h-4 w-4 text-slate-500" />
                     </button>
                   )}
@@ -330,10 +308,10 @@ export function InvestigationCasePage() {
             {!closed && (
               <div className="flex flex-wrap gap-2">
                 <PlainSelect aria-label="Indicator type" className="w-32" value={ind.kind} onChange={(e) => setInd({ ...ind, kind: e.target.value as typeof ind.kind })}>
-                  {['Sender', 'Domain', 'URL', 'Phone'].map((k) => <option key={k}>{k}</option>)}
+                  {INDICATOR_KINDS.map((k) => <option key={k}>{k}</option>)}
                 </PlainSelect>
                 <PlainInput aria-label="Indicator value" className="max-w-xs" value={ind.value} onChange={(e) => setInd({ ...ind, value: e.target.value })} />
-                <Button variant="secondary" disabled={!ind.value.trim()} onClick={() => { upd((x, s) => { x.indicators.push({ id: uid('i'), kind: ind.kind, value: ind.value.trim() }); addTimeline(s, c.id, me.username, `${ind.kind} indicator added.`) }); setInd({ ...ind, value: '' }) }}>
+                <Button variant="secondary" disabled={!ind.value.trim()} onClick={async () => { if (await act(() => api.investigations.addIndicator({ id: c.id, kind: ind.kind, value: ind.value }))) setInd({ ...ind, value: '' }) }}>
                   Add indicator
                 </Button>
               </div>
@@ -355,9 +333,9 @@ export function InvestigationCasePage() {
                   {state.users.filter((u) => u.role === 'general').map((u) => <option key={u.username} value={u.username}>{u.name}</option>)}
                 </PlainSelect>
                 <PlainSelect aria-label="Relation" className="w-36" value={aff.relation} onChange={(e) => setAff({ ...aff, relation: e.target.value as typeof aff.relation })}>
-                  {['Received', 'Clicked', 'Reported'].map((k) => <option key={k}>{k}</option>)}
+                  {RELATIONS.map((k) => <option key={k}>{k}</option>)}
                 </PlainSelect>
-                <Button variant="secondary" disabled={!aff.username} onClick={() => { upd((x, s) => { x.affectedUsers.push({ ...aff }); addTimeline(s, c.id, me.username, `${aff.username} added as ${aff.relation.toLowerCase()}.`) }); setAff({ ...aff, username: '' }) }}>
+                <Button variant="secondary" disabled={!aff.username} onClick={async () => { if (await act(() => api.investigations.addAffectedUser({ id: c.id, username: aff.username, relation: aff.relation }))) setAff({ ...aff, username: '' }) }}>
                   Add user
                 </Button>
               </div>
@@ -381,7 +359,7 @@ export function InvestigationCasePage() {
                 <TextArea name="note" label="Findings" rows={4} value={noteForm.values.note} onChange={(e) => noteForm.set('note', e.target.value)} status={noteForm.status('note', noteErr)} base="Enter your findings in 20 to 1,500 characters." error={noteErr} counter={{ value: noteForm.values.note.length, max: 1500 }} />
                 <SelectField name="status" label="Update status (optional)" value={noteForm.values.status} onChange={(e) => noteForm.set('status', e.target.value)} status="neutral" base="Leave unchanged to keep the current status.">
                   <option value="">Keep current status ({c.status})</option>
-                  {(['Open', 'In Progress', 'Contained'] as CaseStatus[]).filter((x) => x !== c.status).map((x) => <option key={x}>{x}</option>)}
+                  {FINDINGS_STATUSES.filter((x) => x !== c.status).map((x) => <option key={x}>{x}</option>)}
                 </SelectField>
                 <div className="flex gap-2">
                   <Button onClick={submitFindings} disabled={saving}>{saving ? 'Saving…' : 'Submit Investigation Results'}</Button>

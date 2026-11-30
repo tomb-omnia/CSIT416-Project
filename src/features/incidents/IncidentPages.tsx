@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, FolderSearch, Search } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, DetailList, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -13,7 +14,7 @@ import { FieldGroup, PlainInput, PlainSelect, TextArea } from '../../components/
 import { Banner } from '../../components/ui/Banner'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
-import { endOfDay, fmtDateTime, nowIso, parseDateInput } from '../../lib/dates'
+import { endOfDay, fmtDateTime, parseDateInput } from '../../lib/dates'
 import { useForm } from '../../components/ui/useForm'
 import type { IncidentReport } from '../../store/types'
 
@@ -109,7 +110,8 @@ const CLASSES: { v: Cls; d: string }[] = [
 
 export function IncidentDetailPage() {
   const { id } = useParams()
-  const { state, mutate, simulate } = useDemo()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const r = state.reports.find((x): x is IncidentReport => x.kind === 'incident' && x.id === id)
@@ -130,16 +132,14 @@ export function IncidentDetailPage() {
   const errors = { notes: V.reviewNotesUC30(form.values.notes), cls: form.values.cls ? null : 'Please select an incident classification before submitting.' }
   const mine = r.status === 'Under Review' && r.reviewer === me.username
 
-  const begin = () => {
-    if (r.lockedByOther) return setDialog('locked')
-    mutate((s) => {
-      const x = s.reports.find((y) => y.id === r.id)
-      if (x && x.kind === 'incident') {
-        x.status = 'Under Review'
-        x.reviewer = me.username
-        x.reviewStartedAt = nowIso()
-      }
-    })
+  // 7A1: the claim fails when another cybersecurity officer is already reviewing it.
+  const begin = async () => {
+    try {
+      await api.incidents.beginReview({ id: r.id })
+    } catch (e) {
+      if (isApiError(e, 'CONFLICT')) setDialog('locked')
+      else toast(isApiError(e) ? e.message : 'Unable to begin the review. Please try again.', 'error')
+    }
   }
   const submit = () => {
     if (!form.submit(errors, { notes: 'Review Notes', cls: 'Classification' })) return
@@ -148,21 +148,19 @@ export function IncidentDetailPage() {
   const confirm = async () => {
     setBusy(true)
     const res = await simulate('save')
-    setBusy(false)
-    if (res !== 'ok') return setDialog('failed')
+    if (res !== 'ok') {
+      setBusy(false)
+      return setDialog('failed')
+    }
     const cls = form.values.cls as Cls
-    const newStatus = cls === 'Needs further investigation' ? 'Under Review' : 'Resolved'
-    mutate((s) => {
-      const x = s.reports.find((y) => y.id === r.id)
-      if (x && x.kind === 'incident') {
-        x.status = newStatus
-        x.classification = cls
-        x.notes = form.values.notes
-        x.reviewer = me.username
-      }
-      pushAudit(s, me, 'Incident Reviewed', r.id, { oldValue: r.status, newValue: `${newStatus} (${cls})` })
-      pushNotification(s, r.reporter, `Your incident report (${r.id}) status has been updated to ${newStatus}.`, '/my-reports')
-    })
+    try {
+      await api.incidents.submitReview({ id: r.id, classification: cls, notes: form.values.notes })
+    } catch (e) {
+      setBusy(false)
+      if (isApiError(e, 'CONFLICT')) return setDialog('locked')
+      return setDialog('failed')
+    }
+    setBusy(false)
     setDialog(null)
     setDone(cls)
   }
