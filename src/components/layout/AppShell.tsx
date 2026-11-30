@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Bell, LogOut, Menu, ShieldCheck, X } from 'lucide-react'
 import { useDemo } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { ROLE_LABEL, type Role } from '../../store/types'
 import { HOME, NAV } from './nav'
 import { fmtDateTime } from '../../lib/dates'
@@ -33,8 +34,7 @@ function RoleSwitcher() {
         value={me.role}
         onChange={(e) => {
           const r = e.target.value as Role
-          switchRole(r)
-          nav(HOME[r])
+          switchRole(r).then(() => nav(HOME[r]))
         }}
         className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium"
       >
@@ -49,7 +49,8 @@ function RoleSwitcher() {
 }
 
 function NotificationBell() {
-  const { me, state, mutate } = useDemo()
+  const { me, state } = useDemo()
+  const api = useApi()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const nav = useNavigate()
@@ -71,7 +72,7 @@ function NotificationBell() {
         <div className="absolute right-0 z-40 mt-2 w-96 rounded-lg border border-slate-200 bg-white shadow-xl">
           <div className="flex items-center justify-between border-b px-4 py-2">
             <span className="font-semibold">Notifications</span>
-            <button className="text-xs text-accent-700 hover:underline" onClick={() => mutate((s) => s.notifications.forEach((n) => n.to === me.username && (n.read = true)))}>
+            <button className="text-xs text-accent-700 hover:underline" onClick={() => api.notifications.markAllRead().catch(() => undefined)}>
               Mark all read
             </button>
           </div>
@@ -82,10 +83,7 @@ function NotificationBell() {
                 <button
                   className={`block w-full px-4 py-3 text-left text-sm hover:bg-slate-50 ${n.read ? 'text-slate-600' : 'font-medium text-slate-900'}`}
                   onClick={() => {
-                    mutate((s) => {
-                      const x = s.notifications.find((y) => y.id === n.id)
-                      if (x) x.read = true
-                    })
+                    api.notifications.markRead({ id: n.id }).catch(() => undefined)
                     setOpen(false)
                     if (n.link) nav(n.link)
                   }}

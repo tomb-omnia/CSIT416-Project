@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Ban, FolderSearch, Trash2, XCircle } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, DetailList, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -13,12 +14,13 @@ import { FieldGroup, RequirementMessage } from '../../components/ui/RequirementF
 import { Banner } from '../../components/ui/Banner'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
-import { fmtDateTime, nowIso } from '../../lib/dates'
+import { fmtDateTime } from '../../lib/dates'
 import { defang } from '../../store/mockRules'
 import type { EmailReport } from '../../store/types'
 
 export function ReportQueuePage() {
-  const { state, mutate } = useDemo()
+  const { state } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const [tab, setTab] = useState<'pending' | 'history'>('pending')
   const [conflict, setConflict] = useState<string | null>(null)
@@ -26,21 +28,15 @@ export function ReportQueuePage() {
   const pending = emails.filter((r) => r.status === 'Pending Review')
   const history = emails.filter((r) => r.status !== 'Pending Review')
 
-  const open = (r: EmailReport) => {
-    if (r.conflict) return setConflict(r.id) // 3A1: another officer classified it after the table loaded
-    nav(`/security/reports/${r.id}`)
-  }
-  const refresh = () => {
-    mutate((s) => {
-      const r = s.reports.find((x) => x.id === conflict)
-      if (r && r.kind === 'email') {
-        r.status = 'Classified - Phishing'
-        r.classifiedBy = 'sbello'
-        r.classifiedAt = nowIso()
-        r.conflict = false
-      }
-    })
-    setConflict(null)
+  const open = async (r: EmailReport) => {
+    try {
+      await api.email.openForClassify({ id: r.id })
+      nav(`/security/reports/${r.id}`)
+    } catch (e) {
+      // 3A1: another officer classified it after the table loaded. The queue has already refreshed.
+      if (isApiError(e, 'CONFLICT')) setConflict(r.id)
+      else nav(`/security/reports/${r.id}`)
+    }
   }
 
   return (
@@ -85,7 +81,7 @@ export function ReportQueuePage() {
           ]}
         />
       )}
-      <MessageDialog open={!!conflict} onClose={refresh} tone="warning" title="Already classified" message="This report has already been classified. Please refresh the page." okLabel="Ok" />
+      <MessageDialog open={!!conflict} onClose={() => setConflict(null)} tone="warning" title="Already classified" message="This report has already been classified. Please refresh the page." okLabel="Ok" />
     </>
   )
 }
@@ -94,8 +90,8 @@ type Cls = 'Phishing' | 'Spam' | 'Legitimate'
 
 export function ClassifyReportPage() {
   const { id } = useParams()
-  const { state, mutate, simulate, toast } = useDemo()
-  const me = useMe()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const r = state.reports.find((x): x is EmailReport => x.kind === 'email' && x.id === id)
   const [cls, setCls] = useState<Cls | null>(null)
@@ -132,18 +128,15 @@ export function ClassifyReportPage() {
       return setError(true)
     }
     const notified = (await simulate('notify')) === 'ok'
+    try {
+      await api.email.classify({ id: r.id, classification: cls!, notes, notify: notified })
+    } catch (e) {
+      setBusy(false)
+      // 3A1 in real time: another officer saved first; the page now shows their classification.
+      if (isApiError(e, 'CONFLICT')) return toast(e.message, 'error')
+      return setError(true)
+    }
     setBusy(false)
-    mutate((s) => {
-      const x = s.reports.find((y) => y.id === r.id)
-      if (x && x.kind === 'email') {
-        x.status = `Classified - ${cls!}`
-        x.classifiedBy = me.username
-        x.classifiedAt = nowIso()
-        x.notes = notes
-      }
-      pushAudit(s, me, 'Report Classified', r.id, { oldValue: 'Pending Review', newValue: `Classified - ${cls}` })
-      if (notified) pushNotification(s, r.reporter, `Your report (${r.id}) has been reviewed and classified as ${cls}. Thank you for using Phishguard.`, '/my-reports')
-    })
     // 11A3: classification still saves; the failed notification is recorded and retried.
     if (!notified) toast('Classification saved. The reporter could not be notified; the notification will be retried.', 'error')
     else toast(`Report ${r.id} classified as ${cls}.`)

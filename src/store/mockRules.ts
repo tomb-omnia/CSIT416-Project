@@ -72,3 +72,11 @@ export function verifySender(email: string, blocklist: BlockedDomain[]): SenderV
 
 /** Defang an indicator for safe display, e.g. hxxp://evil[.]com */
 export const defang = (v: string) => v.replace(/^http/i, 'hxxp').replace(/\./g, '[.]')
+
+/** UC15: the automated scan result stored with a new report (links in the body + sender domain). */
+export function emailReportScan(sender: string, content: string, blocklist: BlockedDomain[]): 'Malicious' | 'Suspicious' | 'Clean' {
+  const urls = content.match(/https?:\/\/[^\s"'<>]+/g) ?? []
+  const domain = sender.split('@')[1]?.trim().toLowerCase() ?? ''
+  const malicious = urls.some((u) => scanLink(u, blocklist).verdict === 'Malicious') || blocklist.some((b) => b.domain === domain)
+  return malicious ? 'Malicious' : urls.length ? 'Suspicious' : 'Clean'
+}

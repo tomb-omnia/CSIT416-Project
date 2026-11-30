@@ -1,5 +1,7 @@
 // All mock data for the prototype. Names are fictional. Dates are relative to "now" so
 // filters like the UC5 90-day range always have something to show.
+// Every collection is built inside a function so each createSeed() call (mock reset, or the
+// local backend's `npm run db:seed` / Reset demo data) gets fresh dates.
 
 import { daysAgo, daysAhead } from '../lib/dates'
 import type {
@@ -98,7 +100,7 @@ function groups(us: User[]): UserGroup[] {
   ]
 }
 
-const questions: Question[] = [
+const questions = (): Question[] => [
   { id: 'Q-0001', topic: 'Phishing', text: 'Which sign most strongly suggests an email is phishing?', choices: ['It comes from a coworker', 'The link text and actual URL do not match', 'It has a signature block', 'It was sent during business hours'], correct: 1 },
   { id: 'Q-0002', topic: 'Phishing', text: 'What should you do with a suspicious email at work?', choices: ['Forward it to friends', 'Reply asking if it is real', 'Report it with PhishGuard', 'Delete it and forget it'], correct: 2 },
   { id: 'Q-0003', topic: 'Passwords', text: 'Which password practice is the safest?', choices: ['Reuse one strong password', 'Use a password manager with unique passwords', 'Write passwords on a sticky note', 'Change one character each month'], correct: 1 },
@@ -113,7 +115,7 @@ const questions: Question[] = [
   { id: 'Q-0012', topic: 'Reporting', text: 'After you report a phishing email, where can you check its status?', choices: ['My Reports', 'Spam folder', 'Browser history', 'Nowhere'], correct: 0 },
 ]
 
-const modules: TrainingModule[] = [
+const modules = (): TrainingModule[] => [
   {
     id: 'MOD-1001', title: 'Phishing Fundamentals', kind: 'general', estMinutes: 20, certifiable: true, available: true, createdBy: 'tnguyen', createdAt: daysAgo(200),
     description: 'Learn what phishing is, how attackers craft convincing messages, and the habits that keep you safe.',
@@ -181,11 +183,11 @@ function assignments(): Assignment[] {
   ]
 }
 
-const certificates: Certificate[] = [
+const certificates = (): Certificate[] => [
   { id: 'CERT-480211', username: 'jmorales', moduleId: 'MOD-1001', assignmentId: 'ASG-10001', completionDate: daysAgo(25), issueDate: daysAgo(24) },
 ]
 
-const simEmails: SimEmail[] = [
+const simEmails = (): SimEmail[] => [
   { id: 'S1', fromName: 'IT Help Desk', from: 'helpdesk@montc1air.edu', subject: 'Your mailbox is 98% full - action required', received: '9:02 AM', isPhishing: true,
     body: 'Dear user,\n\nYour mailbox has exceeded its limit. To avoid losing email, validate your account within 24 hours using the link below.\n\nIT Help Desk',
     links: [{ text: 'https://montclair.edu/mailbox', href: 'http://montc1air-mail.support/verify' }], attachments: [],
@@ -240,7 +242,7 @@ function reports(): Report[] {
   ]
 }
 
-const blocklist: BlockedDomain[] = [
+const blocklist = (): BlockedDomain[] => [
   { domain: 'rnicrosoft-support.net', reason: 'Impersonates Microsoft 365 password expiry notices to harvest staff credentials across multiple departments.', blockedAt: daysAgo(60), blockedBy: 'rokafor' },
   { domain: 'secure-paypa1-login.com', reason: 'Lookalike PayPal domain hosting a credential harvesting page reported by several users in the Finance group.', blockedAt: daysAgo(45), blockedBy: 'sbello' },
   { domain: 'montclair-edu.co', reason: 'Lookalike of the university domain used in a fake benefits enrollment campaign targeting HR and Finance staff.', blockedAt: daysAgo(30), blockedBy: 'rokafor' },
@@ -261,7 +263,7 @@ function mailbox(): MailboxEmail[] {
   ]
 }
 
-const templates: PhishingTemplate[] = [
+const templates = (): PhishingTemplate[] => [
   { id: 'T1', name: 'Mailbox Quota Warning', fromName: 'IT Help Desk', subject: 'Your mailbox is almost full', body: 'Your mailbox has reached 98% of its limit. Click below to request more storage within 24 hours.' },
   { id: 'T2', name: 'Shared Document', fromName: 'Docs Share', subject: 'A document has been shared with you', body: 'A colleague shared "Budget Review.xlsx" with you. Sign in to view the document.' },
   { id: 'T3', name: 'Package Delivery', fromName: 'Delivery Notice', subject: 'Delivery attempt failed', body: 'We could not deliver your package. Confirm your address to reschedule delivery.' },
@@ -320,6 +322,7 @@ function articles(): Article[] {
 
 function audit(us: User[]): AuditEntry[] {
   const r = prng(42)
+  const blocklistDomains = blocklist()
   const types = ['Login', 'Failed Login', 'Account Deactivated', 'Account Reactivated', 'Role Changed', 'Policy Changed', 'Password Reset', 'Account Created', 'Domain Blocked', 'Email Purged']
   const admins = ['cbrennan', 'mvance']
   const out: AuditEntry[] = []
@@ -335,7 +338,7 @@ function audit(us: User[]): AuditEntry[] {
       actor,
       actorRole: actorUser ? actorUser.role : 'general',
       ip: `10.${Math.floor(r() * 50)}.${Math.floor(r() * 255)}.${Math.floor(r() * 255)}`,
-      target: type === 'Policy Changed' ? 'Session Timeout' : type === 'Domain Blocked' ? pick(r, blocklist).domain : target,
+      target: type === 'Policy Changed' ? 'Session Timeout' : type === 'Domain Blocked' ? pick(r, blocklistDomains).domain : target,
       result: type === 'Failed Login' ? 'Failure' : 'Success',
       flagged: false,
     }
@@ -371,7 +374,7 @@ function activity(us: User[]): ActivityLog[] {
   return out.sort((a, b) => b.time.localeCompare(a.time))
 }
 
-const bulletins: Bulletin[] = [
+const bulletins = (): Bulletin[] => [
   { id: 'BUL-12', headline: 'Fake benefits enrollment emails targeting staff', threatType: 'Email', publishedAt: daysAgo(3), publishedBy: 'rokafor', expiresAt: daysAhead(11), banner: true, retired: false,
     lookFor: 'Emails from "HR Benefits" asking you to confirm benefit selections at a link outside montclair.edu, often with a Friday deadline.',
     whatToDo: 'Do not click the link. Report the email with Report Suspicious Email. Enrollment is only done in the official employee portal.',
@@ -382,7 +385,7 @@ const bulletins: Bulletin[] = [
     sampleSender: '(973) 555-0142', sampleSubject: '', sampleLink: 'http://usps-redelivery-fee.top' },
 ]
 
-const advisories: Advisory[] = [
+const advisories = (): Advisory[] => [
   { id: 'ADV-21', title: 'Critical browser update required', severity: 'Critical', audience: ['All Users'], status: 'Published', requireAck: true, acks: ['bfinch', 'tnguyen'], publishedAt: daysAgo(4), author: 'rokafor', effectiveDate: daysAgo(4),
     summary: 'A vulnerability in older browser versions is being actively exploited. All users must update their browser this week.',
     details: '## What is affected\nChrome, Edge, and Firefox versions released before this month.\n\n## Why it matters\nVisiting a malicious page could let an attacker run code on your computer without any clicks.',
@@ -394,7 +397,7 @@ const advisories: Advisory[] = [
     actions: ['Use a passphrase of four or more words next time you reset'], references: [] },
 ]
 
-const investigations: Investigation[] = [
+const investigations = (): Investigation[] => [
   { id: 'CASE-0417', title: 'Microsoft 365 password expiry campaign', severity: 'High', status: 'In Progress', assignedTo: 'rokafor', openedAt: daysAgo(6),
     description: 'Multiple staff received lookalike Microsoft 365 emails from rnicrosoft-support.net asking them to keep their password. At least one user clicked.',
     reportIds: ['40318822'],
@@ -423,7 +426,7 @@ function notifications(): Notification[] {
   ]
 }
 
-const checkups: CheckupResult[] = [
+const checkups = (): CheckupResult[] => [
   { id: 'CHK-1', username: 'jmorales', at: daysAgo(45), score: 63, answers: {}, recommendations: ['Enable multi-factor authentication on all accounts that support it.', 'Install operating system and app updates promptly.'] },
 ]
 
@@ -435,11 +438,11 @@ export function createSeed(): DemoState {
     audit: audit(us),
     activity: activity(us),
     articles: articles(),
-    modules: structuredClone(modules),
+    modules: modules(),
     assignments: assignments(),
-    certificates: structuredClone(certificates),
-    questions: structuredClone(questions),
-    simEmails: structuredClone(simEmails),
+    certificates: certificates(),
+    questions: questions(),
+    simEmails: simEmails(),
     simResults: [],
     reports: reports(),
     scans: [
@@ -447,16 +450,16 @@ export function createSeed(): DemoState {
       { id: 'SC2', username: 'jmorales', kind: 'Attachment', target: 'invoice_44821.pdf.exe', verdict: 'Malicious', detail: 'The file uses a double extension to disguise an executable.', at: daysAgo(8) },
     ],
     verifications: [{ id: 'V1', username: 'jmorales', email: 'payroll@montclair.edu', result: 'No Known threats detected', detail: 'The domain exists, has a valid mail exchange record, and has no record of phishing activity.', at: daysAgo(11) }],
-    blocklist: structuredClone(blocklist),
+    blocklist: blocklist(),
     mailbox: mailbox(),
-    templates: structuredClone(templates),
+    templates: templates(),
     groups: groups(us),
     tests: tests(us),
-    bulletins: structuredClone(bulletins),
-    advisories: structuredClone(advisories),
-    investigations: structuredClone(investigations),
+    bulletins: bulletins(),
+    advisories: advisories(),
+    investigations: investigations(),
     notifications: notifications(),
-    checkups: structuredClone(checkups),
+    checkups: checkups(),
     complianceReports: [],
   }
 }

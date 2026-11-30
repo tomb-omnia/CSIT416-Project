@@ -3,6 +3,7 @@
 import { Link } from 'react-router-dom'
 import { Bell, Construction, Lock } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { Card, EmptyState, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { fmtDateTime } from '../../lib/dates'
@@ -10,7 +11,8 @@ import { HOME } from '../../components/layout/nav'
 import { ROLE_LABEL, type Role } from '../../store/types'
 
 export function NotificationsPage() {
-  const { state, mutate } = useDemo()
+  const { state } = useDemo()
+  const api = useApi()
   const me = useMe()
   const mine = state.notifications.filter((n) => n.to === me.username)
   return (
@@ -19,7 +21,7 @@ export function NotificationsPage() {
         title="Notifications"
         subtitle="Messages from PhishGuard about your reports, training, and security alerts."
         actions={
-          <Button variant="secondary" onClick={() => mutate((s) => s.notifications.forEach((n) => n.to === me.username && (n.read = true)))}>
+          <Button variant="secondary" onClick={() => api.notifications.markAllRead().catch(() => undefined)}>
             Mark all read
           </Button>
         }
@@ -42,12 +44,9 @@ export function NotificationsPage() {
                 <Link
                   to={n.link}
                   className="text-sm text-accent-700 hover:underline"
-                  onClick={() =>
-                    mutate((s) => {
-                      const x = s.notifications.find((y) => y.id === n.id)
-                      if (x) x.read = true
-                    })
-                  }
+                  onClick={() => {
+                    api.notifications.markRead({ id: n.id }).catch(() => undefined)
+                  }}
                 >
                   View
                 </Link>
@@ -112,7 +111,7 @@ export function AccessDenied({ allowed }: { allowed: Role[] }) {
       <p className="mt-2 text-slate-600">This page is available to: {allowed.map((r) => ROLE_LABEL[r]).join(', ')}.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {allowed.map((r) => (
-          <Button key={r} variant="secondary" onClick={() => switchRole(r)}>
+          <Button key={r} variant="secondary" onClick={() => switchRole(r).catch(() => undefined)}>
             Switch to {ROLE_LABEL[r]}
           </Button>
         ))}

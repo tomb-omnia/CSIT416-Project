@@ -7,9 +7,17 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "server:dev": "tsx watch --clear-screen=false server/main.ts",
+    "server:start": "tsx server/main.ts",
+    "dev:full": "concurrently -k -n api,web -c blue,green \"npm:server:dev\" \"npm:dev\"",
+    "db:seed": "tsx server/seedCli.ts",
+    "typecheck:server": "tsc -p server/tsconfig.json",
+    "test:api": "node --import tsx --test \"server/test/**/*.test.ts\""
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23",
     "lucide-react": "^1.77.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -23,13 +31,18 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.0.7",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.14.0",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.3.8"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }
