@@ -5,7 +5,9 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Eye, PenSquare, X } from 'lucide-react'
-import { useDemo, useMe, pushNotification } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
+import { articleErrors } from '../../lib/contentRules'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -16,10 +18,9 @@ import { FieldGroup, SelectField, TextArea, TextField } from '../../components/u
 import { MessageDialog, ValidationSummaryDialog } from '../../components/ui/Dialog'
 import { RichText, RichTextEditor } from '../../components/ui/RichText'
 import { useForm } from '../../components/ui/useForm'
-import * as V from '../../lib/validators'
-import { fmtDate, nowIso } from '../../lib/dates'
+import { fmtDate } from '../../lib/dates'
 import { KB_CATEGORIES } from './KbPages'
-import type { Annotation, Article } from '../../store/types'
+import type { Annotation } from '../../store/types'
 
 /** Renders text with reviewer annotations (highlight / strikethrough + margin note). */
 export function AnnotatedText({ text, annotations }: { text: string; annotations: Annotation[] }) {
@@ -72,7 +73,8 @@ export function AnnotationNotes({ annotations }: { annotations: Annotation[] }) 
 
 export function ArticleEditorPage() {
   const { id } = useParams()
-  const { state, mutate, simulate, toast } = useDemo()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const existing = id ? state.articles.find((a) => a.id === id && a.author === me.username) : undefined
@@ -90,14 +92,8 @@ export function ArticleEditorPage() {
   const [failed, setFailed] = useState<'Draft' | 'Pending Review' | null>(null)
   // UC26 step 8: the actor reviews the article details before submitting.
   const [reviewing, setReviewing] = useState(false)
-  const errors = {
-    title: V.lengthBetween('Title', v.title, 5, 100),
-    category: v.category ? null : 'Select a category.',
-    tags: v.tags.length > 5 ? 'Use up to 5 tags.' : null,
-    summary: V.lengthBetween('Short summary', v.summary, 20, 300),
-    body: V.lengthBetween('Body', v.body, 100, 20000),
-    notes: v.notes.length > 1000 ? 'Submission notes must not exceed 1,000 characters.' : null,
-  }
+  // Same rules the data layer and the server apply (src/lib/contentRules.ts).
+  const errors = articleErrors(v)
 
   if (id && !existing)
     return (
@@ -126,15 +122,15 @@ export function ArticleEditorPage() {
       setFailed(status)
       return null
     }
-    const artId = existing?.id ?? `KB-${Math.floor(200 + Math.random() * 700)}`
-    mutate((s) => {
-      const data = { title: v.title.trim(), category: v.category, tags: v.tags, summary: v.summary.trim(), body: v.body, submissionNotes: v.notes, status, updatedAt: nowIso(), submittedAt: status === 'Pending Review' ? nowIso() : null }
-      const x = s.articles.find((a) => a.id === artId)
-      if (x) Object.assign(x, data)
-      else s.articles.push({ id: artId, author: me.username, views: 0, publishedAt: null, ratings: {}, comments: [], ...data } as Article)
-      if (status === 'Pending Review') pushNotification(s, s.users.filter((u) => u.role === 'officer').map((u) => u.username), `New article pending review: "${v.title.trim()}"`, '/kb/pending')
-    })
-    return artId
+    try {
+      const { id: artId } = await api.kb.saveArticle({ id: existing?.id, title: v.title, category: v.category, tags: v.tags, summary: v.summary, body: v.body, submissionNotes: v.notes, status })
+      return artId
+    } catch (e) {
+      // The article changed under us (e.g. reviewed in another tab): show why; otherwise offer Try Again.
+      if (isApiError(e, 'CONFLICT') || isApiError(e, 'NOT_FOUND') || isApiError(e, 'VALIDATION')) toast(e.message, 'error')
+      else setFailed(status)
+      return null
+    }
   }
 
   const saveDraft = async () => {

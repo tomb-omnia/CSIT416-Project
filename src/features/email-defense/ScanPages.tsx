@@ -14,9 +14,8 @@ import { Card, PageHeader } from '../../components/ui/Card'
 import { Spinner } from '../../components/ui/Banner'
 import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { scanFile, scanLink } from '../../store/mockRules'
-import { uid } from '../../lib/ids'
-import { fmtDateTime, nowIso } from '../../lib/dates'
+import { isApiError, useApi } from '../../api'
+import { fmtDateTime } from '../../lib/dates'
 import type { ScanRecord } from '../../store/types'
 
 export function SlowDialog({ open, text = 'The scan is taking longer than expected. Please wait…' }: { open: boolean; text?: string }) {
@@ -29,8 +28,8 @@ export function SlowDialog({ open, text = 'The scan is taking longer than expect
 
 // ---------------- UC16 ----------------
 export function ScanLinkPage() {
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const form = useForm({ link: '' })
   const err = V.link(form.values.link)
@@ -53,10 +52,15 @@ export function ScanLinkPage() {
     setScanning(false)
     if (!navigator.onLine) return setDialog('lost')
     if (out === 'unavailable') return setDialog('unavailable')
-    const r = scanLink(url, state.blocklist)
-    setResult({ url, ...r })
-    setDialog('verdict')
-    mutate((s) => s.scans.unshift({ id: uid('SC'), username: me.username, kind: 'Link', target: url, verdict: r.verdict, detail: r.detail, at: nowIso() }))
+    try {
+      // The verdict comes from the data layer (mock rules against the current blocklist) and is saved to Scan History.
+      const r = await api.scans.scanLink({ url })
+      setResult({ url, ...r })
+      setDialog('verdict')
+    } catch (ex) {
+      if (isApiError(ex, 'NETWORK')) return setDialog('lost')
+      setDialog('unavailable')
+    }
   }
 
   const reportHref = (url: string) => `/report/email?content=${encodeURIComponent(`Suspicious link found in an email:\n${url}\n\n(Paste the full email header and body here.)`)}`
@@ -125,8 +129,8 @@ const SAMPLES: FileMeta[] = [
 ]
 
 export function ScanAttachmentPage() {
-  const { mutate, simulate } = useDemo()
-  const me = useMe()
+  const { simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<FileMeta | null>(null)
@@ -164,10 +168,14 @@ export function ScanAttachmentPage() {
       discard()
       return setDialog('unavailable')
     }
-    const r = scanFile(f.name)
-    setResult({ name: f.name, ...r })
-    if (r.verdict === 'Password-protected') setDialog('protected')
-    mutate((s) => s.scans.unshift({ id: uid('SC'), username: me.username, kind: 'Attachment', target: f.name, verdict: r.verdict, detail: r.detail, at: nowIso() }))
+    try {
+      // Only the file's name and size are sent; the contents never leave the browser.
+      const r = await api.scans.scanAttachment({ name: f.name, size: f.size })
+      setResult({ name: f.name, ...r })
+      if (r.verdict === 'Password-protected') setDialog('protected')
+    } catch {
+      setDialog('unavailable')
+    }
     discard()
   }
 

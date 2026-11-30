@@ -6,7 +6,9 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, ExternalLink, Eye, PenSquare, Plus, ShieldAlert, X } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
+import { ADVISORY_AUDIENCES, SEVERITIES } from '../../lib/contentRules'
 import { Card, EmptyState, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -18,16 +20,9 @@ import { RichText, RichTextEditor } from '../../components/ui/RichText'
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
 import { fmtDate, nowIso, parseDateInput, toDateInput } from '../../lib/dates'
-import type { Advisory, Role, Severity } from '../../store/types'
+import type { Advisory, Severity } from '../../store/types'
 
-const SEVERITIES: Severity[] = ['Low', 'Medium', 'High', 'Critical']
-const AUDIENCES: { label: string; roles: Role[] }[] = [
-  { label: 'All Users', roles: ['general', 'trainer', 'officer', 'admin'] },
-  { label: 'General Users', roles: ['general'] },
-  { label: 'Training Coordinators', roles: ['trainer'] },
-  { label: 'Cybersecurity Officers', roles: ['officer'] },
-  { label: 'Site Administrators', roles: ['admin'] },
-]
+const AUDIENCES = ADVISORY_AUDIENCES
 
 export function AdvisoriesPage() {
   const { state } = useDemo()
@@ -123,7 +118,8 @@ function AdvisoryBody({ a }: { a: Advisory }) {
 
 export function AdvisoryPage() {
   const { id } = useParams()
-  const { state, mutate, toast } = useDemo()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const me = useMe()
   const a = state.advisories.find((x) => x.id === id)
   if (!a || (a.status !== 'Published' && me.role !== 'officer'))
@@ -150,8 +146,10 @@ export function AdvisoryPage() {
                 <Button
                   className="w-full"
                   onClick={() => {
-                    mutate((s) => s.advisories.find((x) => x.id === a.id)?.acks.push(me.username))
-                    toast('Acknowledgment recorded.')
+                    api.advisories
+                      .acknowledge({ id: a.id })
+                      .then(() => toast('Acknowledgment recorded.'))
+                      .catch((e) => toast(isApiError(e, 'NOT_FOUND') ? e.message : 'Unable to record your acknowledgment. Please try again.', 'error'))
                   }}
                 >
                   I have read this advisory
@@ -173,7 +171,8 @@ export function AdvisoryPage() {
 
 export function AdvisoryEditorPage() {
   const { id } = useParams()
-  const { state, mutate, simulate, toast } = useDemo()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const existing = state.advisories.find((a) => a.id === id)
@@ -205,8 +204,9 @@ export function AdvisoryEditorPage() {
   const [failed, setFailed] = useState<Advisory['status'] | null>(null)
   const labels = { title: 'Title', audience: 'Audience', summary: 'Summary', details: 'Details', actions: 'Recommended actions', references: 'References', effective: 'Effective date' }
 
+  /** Preview only; the data layer builds the stored record (src/api/advisories.ts). */
   const build = (status: Advisory['status']): Advisory => ({
-    id: existing?.id ?? `ADV-${Math.floor(30 + Math.random() * 900)}`,
+    id: existing?.id ?? 'preview',
     title: v.title.trim(), severity: v.severity, audience: v.audience, summary: v.summary.trim(), details: v.details,
     actions: v.actions.map((x) => x.trim()).filter(Boolean), references: v.references.map((x) => x.trim()).filter(Boolean),
     effectiveDate: new Date(`${v.effective}T00:00:00`).toISOString(), status, requireAck: v.requireAck, acks: existing?.acks ?? [],
@@ -217,21 +217,22 @@ export function AdvisoryEditorPage() {
       setFailed(status)
       return false
     }
-    const adv = build(status)
-    const roles = AUDIENCES.filter((a) => v.audience.includes(a.label)).flatMap((a) => a.roles)
     const notified = status === 'Published' ? (await simulate('notify')) === 'ok' : true
-    mutate((s) => {
-      const i = s.advisories.findIndex((x) => x.id === adv.id)
-      if (i >= 0) s.advisories[i] = adv
-      else s.advisories.unshift(adv)
-      if (status === 'Published') {
-        if (notified) pushNotification(s, s.users.filter((u) => roles.includes(u.role) && u.status === 'Active').map((u) => u.username), `New ${adv.severity.toLowerCase()} severity advisory: ${adv.title}`, `/advisories/${adv.id}`)
-        pushAudit(s, me, 'Advisory Published', adv.id, { newValue: adv.title })
-      }
-    })
+    let advId: string
+    try {
+      const res = await api.advisories.save({
+        id: existing?.id, status, title: v.title, severity: v.severity, audience: v.audience, summary: v.summary, details: v.details,
+        actions: v.actions, references: v.references, effectiveDate: new Date(`${v.effective}T00:00:00`).toISOString(), requireAck: v.requireAck, notify: notified,
+      })
+      advId = res.id
+    } catch (e) {
+      if (isApiError(e, 'NOT_FOUND') || isApiError(e, 'VALIDATION')) toast(e.message, 'error')
+      else setFailed(status)
+      return false
+    }
     if (status === 'Published') {
       toast(notified ? 'Advisory published.' : 'Advisory published, but Some Notifications Could Not Be Sent.', notified ? 'success' : 'error')
-      nav(`/advisories/${adv.id}`)
+      nav(`/advisories/${advId}`)
     } else {
       toast('Draft saved.')
       nav('/advisories')

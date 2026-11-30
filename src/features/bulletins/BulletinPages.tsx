@@ -5,7 +5,9 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Eye, Megaphone, PenSquare } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
+import { THREAT_TYPES } from '../../lib/contentRules'
 import { Card, EmptyState, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -19,7 +21,7 @@ import { daysAhead, endOfDay, fmtDate, nowIso, parseDateInput, toDateInput } fro
 import { defang } from '../../store/mockRules'
 import type { Bulletin } from '../../store/types'
 
-const THREATS = ['Email', 'Text/SMS', 'Phone', 'Social Media', 'Other']
+const THREATS = THREAT_TYPES
 const isActive = (b: Bulletin) => !b.draft && !b.retired && new Date(b.expiresAt).getTime() > Date.now()
 
 function BulletinCard({ b, onRetire }: { b: Bulletin; onRetire?: () => void }) {
@@ -68,7 +70,8 @@ function BulletinCard({ b, onRetire }: { b: Bulletin; onRetire?: () => void }) {
 }
 
 export function BulletinsPage() {
-  const { state, mutate } = useDemo()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const me = useMe()
   const [retire, setRetire] = useState<Bulletin | null>(null)
   const sorted = [...state.bulletins].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
@@ -120,12 +123,8 @@ export function BulletinsPage() {
         onCancel={() => setRetire(null)}
         onConfirm={() => {
           const id = retire!.id
-          mutate((s) => {
-            const b = s.bulletins.find((x) => x.id === id)
-            if (b) b.retired = true
-            pushAudit(s, me, 'Bulletin Retired', id)
-          })
           setRetire(null)
+          api.bulletins.retire({ id }).catch((e) => toast(isApiError(e, 'NOT_FOUND') ? e.message : 'Unable to retire the bulletin. Please try again.', 'error'))
         }}
       />
     </>
@@ -133,7 +132,8 @@ export function BulletinsPage() {
 }
 
 export function NewBulletinPage() {
-  const { state, mutate, simulate, toast } = useDemo()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const [params] = useSearchParams()
@@ -171,18 +171,24 @@ export function NewBulletinPage() {
 
   const draft: Bulletin = { id: 'preview', headline: v.headline, threatType: v.threatType, lookFor: v.lookFor, whatToDo: v.whatToDo, sampleSender: v.sampleSender, sampleSubject: v.sampleSubject, sampleLink: v.sampleLink, expiresAt: exp ? endOfDay(exp).toISOString() : nowIso(), banner: v.banner, publishedAt: nowIso(), publishedBy: me.username, retired: false }
 
-  const newId = () => `BUL-${Math.floor(20 + Math.random() * 900)}`
+  const input = { headline: v.headline.trim(), threatType: v.threatType, lookFor: v.lookFor, whatToDo: v.whatToDo, sampleSender: v.sampleSender, sampleSubject: v.sampleSubject, sampleLink: v.sampleLink, expiresAt: draft.expiresAt, banner: v.banner }
+
+  /** Show the UC message for a draft that vanished or a failed rule; otherwise offer Try Again. */
+  const handleError = (e: unknown, which: 'publish' | 'draft') => {
+    if (isApiError(e, 'NOT_FOUND') || isApiError(e, 'VALIDATION')) toast(e.message, 'error')
+    else setFailed(which)
+  }
 
   /** UC25 8A1: save without publishing. `canceled` is the Cancel-on-review path. */
   const saveDraft = async (canceled = false) => {
     // ASSUMPTION: like advisory and article drafts, a bulletin draft only needs a valid headline.
     if (!form.submit({ headline: errors.headline }, { headline: 'Headline' })) return setPreview(false)
     if ((await simulate('save')) !== 'ok') return setFailed('draft')
-    const id = existing?.id ?? newId()
-    mutate((s) => {
-      s.bulletins = s.bulletins.filter((b) => b.id !== id)
-      s.bulletins.unshift({ ...draft, id, draft: true, publishedAt: nowIso() })
-    })
+    try {
+      await api.bulletins.saveDraft({ ...input, id: existing?.id })
+    } catch (e) {
+      return handleError(e, 'draft')
+    }
     toast(canceled ? 'Publication canceled. The bulletin was saved as a draft.' : 'Draft saved.')
     nav('/bulletins')
   }
@@ -191,14 +197,11 @@ export function NewBulletinPage() {
     setConfirm(false)
     if ((await simulate('save')) !== 'ok') return setFailed('publish')
     const notified = (await simulate('notify')) === 'ok'
-    const id = existing?.id ?? newId()
-    mutate((s) => {
-      s.bulletins = s.bulletins.filter((b) => b.id !== id)
-      s.bulletins.unshift({ ...draft, id })
-      if (notified) pushNotification(s, s.users.filter((u) => u.status === 'Active').map((u) => u.username), `New scam bulletin: ${v.headline}`, `/bulletins#${id}`)
-      pushAudit(s, me, 'Bulletin Published', id, { newValue: v.headline })
-      if (kase) s.investigations.find((c) => c.id === kase.id)?.timeline.push({ id: `t-${id}`, at: nowIso(), by: me.username, text: `Bulletin ${id} published.`, auto: true })
-    })
+    try {
+      await api.bulletins.publish({ ...input, id: existing?.id, caseId: kase?.id, notify: notified })
+    } catch (e) {
+      return handleError(e, 'publish')
+    }
     toast(notified ? 'Bulletin published.' : 'Bulletin published, but Some Notifications Could Not Be Sent.', notified ? 'success' : 'error')
     nav('/bulletins')
   }
