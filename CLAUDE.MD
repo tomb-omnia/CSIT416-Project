@@ -8,29 +8,33 @@ PhishGuard is a cybersecurity compliance, education, and phishing defense platfo
 
 This repository is that prototype. Its audience is the instructor and classmates during a demo, so every use case should be reachable and demonstrable by clicking through the interface.
 
+The prototype started as a frontend-only app with an in-memory mock store. It is now being extended with a **light backend and database** that runs locally, so that core data (users, reports, training, KB articles, logs) persists across reloads and between roles. The GitHub Pages site remains a frontend-only mockup. See Section 3.1 for the backend rules.
+
 Source of truth: `CSIT 416 - PhishGuard Use Cases.docx` (latest team version). When this file and the use case document disagree on a field rule or message string, follow the document, except where Section 9 below records a deliberate prototype decision.
 
 ## 2. The scope rule (most important section)
 
-**Build the UI. Implement behavior only where the UI needs it to look and feel real.**
+**Build the UI, back it with a light database, and simulate everything that would need outside services.**
 
-Implement for real (client side only):
+Implement for real:
 - Every screen, form, table, dialog, badge, and navigation path listed in Section 7.
 - Live field validation and requirement messages (BLACK, then GREEN or RED), because the use cases specify this as visible UI behavior.
 - Submit-time validation dialogs, confirmation dialogs, success messages, and error dialogs.
-- In-memory state so a flow has a visible result: a submitted report appears in "My Reports" with "Pending Review", a classified report leaves the queue, a blocked domain appears in the blocklist, a role change shows in the user table.
+- Persistent data through the backend so a flow has a visible, lasting result: a submitted report appears in "My Reports" with "Pending Review", a classified report leaves the queue, a blocked domain appears in the blocklist, a role change shows in the user table, and these survive a page reload and show up when switching roles (full mode; mock mode keeps them in memory).
+- CRUD for the core entities: users and roles, security policies and approved domains, reported emails, phone/text incidents, investigations, blocklist, KB articles and comments, training modules, assignments, question bank, certificates, checkup results, phishing tests, bulletins, advisories, notifications, audit log, and activity log.
+- Audit log and activity log entries written by the backend (or the data layer) when a flow completes, so UC5 and UC35 reflect real activity.
+- Role-based permission checks on the server for each endpoint, not only by hiding UI (login itself stays a mock, see Section 3.1).
 - Role switching, so the demo can show each actor's dashboard.
 - Simulated delays and outcomes (scanning spinners, "taking longer than expected" dialogs, Safe/Malicious verdicts) driven by deterministic mock rules.
 - Client-side file downloads only where cheap and visible (CSV export for UC5 is fine; PDFs may be a stub, see below).
 
-Do NOT implement:
-- A backend, server, database, or API layer. No Express, no Supabase, no Firebase.
-- Real authentication, sessions, password hashing, MFA, or tokens. Login is a mock.
-- Real email sending, inbox integration, purging, or notifications delivery.
-- Real URL scanning, file hashing, malware analysis, DNS/MX lookups, or reputation checks.
+Still do NOT implement (keep these simulated):
+- Real email sending, inbox integration, purging, or notifications delivery outside the app. In-app notifications stored in the database are fine.
+- Real URL scanning, file hashing, malware analysis, DNS/MX lookups, or reputation checks. Keep using `mockRules.ts`.
+- File uploads for UC17. Read only name, size, and type in the browser; never send file contents to the backend.
+- Real authentication, MFA, password hashing, sessions, or tokens. Login stays a mock.
 - Real PDF generation unless trivial. A "Download PDF" button may open a print-styled preview page or download a placeholder file; label it as simulated in code comments.
-- Persistence beyond the browser session. Optional `localStorage` persistence of the mock store is allowed behind a single toggle, wrapped in try/catch, with a "Reset demo data" button.
-- Audit log *writing* logic beyond appending a mock entry to the in-memory audit array when a flow completes (this keeps UC5 and UC35 looking alive).
+- Hosting for the backend, or heavy infrastructure: no microservices, message queues, caching layers, containers, or paid services.
 
 When unsure whether to build something, ask: "Would a person clicking through the demo notice it is missing?" If no, stub it.
 
@@ -41,7 +45,7 @@ Defaults chosen for a fast, free-to-host student prototype. Change only if the t
 - **Vite + React 18 + TypeScript**
 - **React Router** using `HashRouter` (so it works on GitHub Pages with no server config)
 - **Tailwind CSS** for styling
-- **No state library.** One React context (`DemoStore`) holding mock data plus reducer-style actions.
+- **No state library.** One React context (`DemoStore`) holding app state plus actions. Actions call the data layer in `src/api/` (Section 3.1) instead of only mutating in-memory state.
 - **No component library** required. If one is wanted, use headless primitives only (e.g. Radix Dialog) so the visual design stays the team's own.
 - Icons: `lucide-react`.
 - Charts (UC14, UC24 summaries): `recharts`, kept minimal.
@@ -54,6 +58,49 @@ npm run build      # must pass before any task is considered done
 npm run lint
 npm run preview
 ```
+
+### 3.1 Backend and database
+
+**Decision: a local Node backend with SQLite, in this same repository.** The backend runs only on each developer's machine. Nothing backend related is hosted. The repository keeps being pushed to GitHub, and GitHub Pages keeps publishing the frontend as a mockup.
+
+Two ways the app runs:
+
+| Mode | Where | Data |
+| --- | --- | --- |
+| Full (backend) | Local machine, `npm run dev` + local server | SQLite file on that machine, built from the seed script |
+| Mockup (mock mode) | GitHub Pages, or local without the flag | In-memory store from `seed.ts`, as before |
+
+Stack:
+- **Hono or Express** (TypeScript) in a `server/` folder at the repo root. Pick one and do not mix.
+- **SQLite** through Node's built-in `node:sqlite` (Node 22+), so CI never compiles a native module. Use `better-sqlite3` or Drizzle only with a stated reason.
+- **Vite dev proxy**: `vite.config.ts` forwards `/api/*` to the local server, so the frontend calls relative `/api/...` URLs and no CORS setup is needed.
+- Scripts to add: a server dev script, a combined script that runs frontend and server together, and `db:seed` (rebuild the database from the seed data).
+
+Database file rules:
+- The SQLite file is **local to each developer and never committed**. Add `*.db`, `*.db-wal`, `*.db-journal`, `.env`, and `.env.local` to `.gitignore`.
+- What is committed instead: the schema or migrations, and the seed script. Every developer gets identical starting data by running `db:seed`.
+- Data that must exist for the demo goes into the seed script, not into someone's local database.
+- Data is not shared between developers. That is expected; a shared live database would require hosting, which is out of scope.
+
+Keeping the GitHub Pages deployment working:
+- The Pages workflow (`.github/workflows/deploy.yml`) builds only `src/` into `dist/`. `server/` is never built or published, and it must stay that way.
+- **Code in `src/` must never import from `server/`, `node:*` modules, or any database package.** `src/api/` talks to the backend only through `fetch('/api/...')`.
+- **Mock mode is the default.** The backend is switched on only by `VITE_USE_BACKEND=true` in a local `.env.local`. CI has no such file, so the Pages build always runs in mock mode. If the flag is set but the server is unreachable, fall back to mock mode with a console warning instead of breaking the UI.
+- CI runs `npm run lint` (`eslint .`) over the whole repo, so `eslint.config.js` needs a separate block for `server/**` with Node globals. Lint must pass for both `src/` and `server/`.
+- Server code needs its own `tsconfig` (e.g. `server/tsconfig.json`); keep `tsconfig.app.json` including only `src`.
+- Optional: add `paths-ignore: ['server/**']` to the workflow's push trigger so backend-only commits do not redeploy the site.
+
+General rules:
+- Keep it light: one local database, no hosted services, no Docker.
+- All data access goes through `src/api/`, one module per area (e.g. `api/reports.ts`, `api/training.ts`), each with a backend implementation and a mock-mode implementation behind the same function signatures. Feature screens never call `fetch` directly.
+- Share TypeScript types between frontend and backend through `src/store/types.ts`; the server imports them (type-only imports) rather than redefining entity shapes.
+- Validation in `lib/validators.ts` stays the source of truth for UI messages. The server repeats the critical checks (lengths, uniqueness, role permissions) and returns errors the UI can map to the UC's exact strings. `validators.ts` must stay pure (no browser APIs) so the server can import it too.
+- Uniqueness and duplicate checks (UC1 username/email, UC15 and UC29 duplicates, UC20 domain, UC21 test name) are enforced by the database (unique constraints), not only the client.
+- Concurrency alternates (already classified, being reviewed by another officer or admin) should come from real record state where possible, with seeded conflict items kept for the demo.
+- "Reset demo data" in Demo Controls re-runs the seed in full mode and resets the in-memory store in mock mode.
+- Auth stays a mock in both modes (Demo Sign-in buttons and the any-credentials login from Section 6). The server trusts a role/user sent with each request; add an `// ASSUMPTION:` comment where this matters. No password hashing or tokens.
+- Secrets: none are needed for a local SQLite backend. Commit a `.env.example` listing variable names (e.g. `VITE_USE_BACKEND`, server port), never `.env` or `.env.local`.
+- Document local setup (install, seed, run both, enable the flag) in `README.md`.
 
 ## 4. Project structure
 
@@ -77,9 +124,12 @@ src/
     incidents/               # UC27, UC29, UC30
     bulletins/               # UC25, UC28
     checkup/                 # UC32
+  api/                       # data layer: one module per area, backend client setup, mock-mode fallback
   lib/
     validators.ts            # pure validation functions, one per field rule
     ids.ts                   # 8-digit report IDs, module IDs, cert IDs
+server/                      # local backend only, never deployed: routes, schema/migrations, seed script, own tsconfig
+.env.example                 # backend env var names, no real values
 ```
 
 Put each use case's screen(s) in its feature folder and add a header comment naming the UC number(s) it covers, e.g. `// UC15 Report Suspicious Email`.
@@ -420,6 +470,7 @@ Keep these as flags in `DemoStore`; feature code reads them in one helper (`simu
 - Build shared components (Section 5) first, then screens role by role: Auth, General User, Cybersecurity Officer, Training Coordinator, Site Administrator, then extrapolated UCs.
 - Keep validators pure and in `lib/validators.ts` so rules are easy to audit against the document.
 - Do not add dependencies beyond Section 3 without a stated reason.
-- Do not add backend code, environment variables, or API keys.
+- Backend code is allowed within the rules of Section 3.1. Never commit real API keys, passwords, or `.env` files; never hardcode secrets in source.
+- Database schema changes go in migration files (or the backend's equivalent), not manual edits, and the seed script is updated in the same change.
 - A task is done when: `npm run build` and `npm run lint` pass, the screen is reachable by clicking from the role's dashboard, its main success path and at least the main validation failures work, and no link on the screen is dead.
 - When a requirement is ambiguous and not covered in Section 9, choose the simplest behavior consistent with neighboring use cases, add a `// ASSUMPTION:` comment, and list it in the task summary.
