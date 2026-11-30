@@ -60,7 +60,7 @@ export function NotificationsPage() {
 }
 
 export function AboutPage() {
-  const { me } = useDemo()
+  const { me, mode } = useDemo()
   return (
     <div className={me ? '' : 'mx-auto max-w-3xl px-4 py-10'}>
       <PageHeader title="About this prototype" back={me ? undefined : { to: '/login', label: 'Back to login' }} />
@@ -70,9 +70,13 @@ export function AboutPage() {
             PhishGuard is a cybersecurity compliance, education, and phishing defense platform designed by a CSIT 416 (IT Project Management) team at Montclair State University. This is the
             interactive, clickable prototype described in Section 5 of the team's Use Case Specification Document.
           </p>
-          <p className="mt-3 font-medium">This is a non-functional prototype. All data is simulated and resets when the page is reloaded.</p>
+          <p className="mt-3 font-medium">
+            {mode === 'backend'
+              ? 'This is a prototype using simulated data. It is running against the local PhishGuard server, so changes are saved in a database on this computer.'
+              : 'This is a non-functional prototype. All data is simulated and resets when the page is reloaded.'}
+          </p>
           <ul className="mt-3 list-disc space-y-1 pl-6 text-sm text-slate-700">
-            <li>No backend, database, real authentication, or email sending exists.</li>
+            <li>Login is a mock and no email is ever sent. A light local server and database can be run on a developer's machine; this public site always uses in-browser mock data.</li>
             <li>Organizational email integration (required by UC15 to UC20) is simulated with seed data.</li>
             <li>Link, attachment, and sender verdicts come from simple deterministic mock rules.</li>
             <li>UC25 to UC28 follow the team's written specifications; a few extra fields from earlier drafts are kept for the demo.</li>
