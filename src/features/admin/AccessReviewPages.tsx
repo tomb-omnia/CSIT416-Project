@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, Search } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, DetailList, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -14,7 +15,7 @@ import { ConfirmDialog, MessageDialog, ValidationSummaryDialog } from '../../com
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
-import { fmtDateTime, nowIso } from '../../lib/dates'
+import { fmtDateTime } from '../../lib/dates'
 import { ROLE_LABEL, type Role } from '../../store/types'
 
 export const PERMISSIONS: Record<Role, string[]> = {
@@ -112,7 +113,8 @@ const CLASSES = [
 
 export function AccessReviewDetailPage() {
   const { username } = useParams()
-  const { state, mutate, simulate } = useDemo()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const u = state.users.find((x) => x.username === username)
@@ -133,15 +135,14 @@ export function AccessReviewDetailPage() {
   const mine = u.accessReview === 'Under Review' && u.reviewLockedBy === me.username
   const recent = state.activity.filter((a) => a.username === u.username).slice(0, 6)
 
-  const begin = () => {
+  const begin = async () => {
     if (u.accessReview === 'Under Review' && u.reviewLockedBy && u.reviewLockedBy !== me.username) return setDialog('locked')
-    mutate((s) => {
-      const x = s.users.find((y) => y.username === u.username)
-      if (x) {
-        x.accessReview = 'Under Review'
-        x.reviewLockedBy = me.username
-      }
-    })
+    try {
+      await api.admin.beginAccessReview({ username: u.username })
+    } catch (e) {
+      // 7A1: another administrator claimed the review first.
+      setDialog(isApiError(e, 'CONFLICT') ? 'locked' : 'failed')
+    }
   }
   const submit = () => {
     if (!form.submit(errors, { cls: 'Classification', notes: 'Review Notes' })) return
@@ -150,18 +151,17 @@ export function AccessReviewDetailPage() {
   const confirm = async () => {
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setDialog('failed')
-    const status = form.values.cls === 'Access Approved' ? 'Completed' : 'Action Required'
-    mutate((s) => {
-      const x = s.users.find((y) => y.username === u.username)
-      if (x) {
-        x.accessReview = status
-        x.reviewLockedBy = undefined
-        x.accessReviewNotes = { classification: form.values.cls, notes: form.values.notes, by: me.username, at: nowIso() }
-      }
-      pushAudit(s, me, 'Access Review Completed', u.username, { oldValue: 'Under Review', newValue: `${status} (${form.values.cls})` })
-    })
+    if (r !== 'ok') {
+      setBusy(false)
+      return setDialog('failed')
+    }
+    try {
+      await api.admin.submitAccessReview({ username: u.username, classification: form.values.cls, notes: form.values.notes })
+    } catch (e) {
+      return setDialog(isApiError(e, 'CONFLICT') ? 'locked' : 'failed')
+    } finally {
+      setBusy(false)
+    }
     setDialog(null)
     setDone(true)
   }

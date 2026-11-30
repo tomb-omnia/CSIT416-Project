@@ -3,7 +3,9 @@
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { FileBarChart, Target } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { useApi } from '../../api'
+import { testStats } from '../../lib/testSummary'
 import { Card, EmptyState, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -12,8 +14,7 @@ import { PlainSelect } from '../../components/ui/RequirementField'
 import { MessageDialog } from '../../components/ui/Dialog'
 import { Banner } from '../../components/ui/Banner'
 import { SimpleBarChart } from '../../components/ui/SimpleBarChart'
-import { fmtDate, fmtDateTime, nowIso } from '../../lib/dates'
-import { uid } from '../../lib/ids'
+import { fmtDate, fmtDateTime } from '../../lib/dates'
 import type { TestResult } from '../../store/types'
 
 const outcome = (r: TestResult) => (r.clicked ? 'Failed' : r.reported ? 'Reported' : r.opened ? 'Opened, no action' : r.received ? 'Did not open' : 'Not received')
@@ -33,7 +34,8 @@ export function TestResultsIndex() {
 
 export default function TestResultsPage() {
   const { id } = useParams()
-  const { state, mutate, simulate } = useDemo()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const [filter, setFilter] = useState('')
@@ -65,22 +67,24 @@ export default function TestResultsPage() {
     )
 
   const res = t.results
-  const n = res.length
-  const counts = { received: res.filter((r) => r.received).length, opened: res.filter((r) => r.opened).length, clicked: res.filter((r) => r.clicked).length, reported: res.filter((r) => r.reported).length }
-  const failRate = n ? Math.round((counts.clicked / n) * 100) : 0
-  const failed = res.filter((r) => r.clicked).map((r) => r.username)
+  // Shared with the data layer, which recomputes the saved summary from the stored results.
+  const { n, counts, failed } = testStats(res)
   const rows = res.filter((r) => !filter || outcome(r) === filter)
 
   const summarize = async () => {
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setError('The summary could not be generated or saved. Please try again.')
-    const text = `${n} users received the test. ${counts.opened} opened it (${Math.round((counts.opened / Math.max(1, n)) * 100)}%), ${counts.clicked} clicked the link (failure rate ${failRate}%), and ${counts.reported} reported it (${Math.round((counts.reported / Math.max(1, n)) * 100)}%). ${failed.length ? `Users needing additional training: ${failed.join(', ')}.` : 'No users failed the test.'}`
-    mutate((s) => {
-      s.tests.find((x) => x.id === t.id)?.summaries.unshift({ id: uid('SUM'), at: nowIso(), by: me.username, failureRate: failRate, text })
-      pushAudit(s, me, 'Test Analysis Saved', t.name, { newValue: `Failure rate ${failRate}%` })
-    })
+    if (r !== 'ok') {
+      setBusy(false)
+      return setError('The summary could not be generated or saved. Please try again.')
+    }
+    try {
+      await api.tests.saveSummary({ testId: t.id })
+    } catch {
+      setError('The summary could not be generated or saved. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const stat = (label: string, v: number, tone?: 'red' | 'green') => (

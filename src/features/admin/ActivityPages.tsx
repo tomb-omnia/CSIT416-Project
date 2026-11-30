@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, Flag, Search } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, DetailList, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -14,9 +15,10 @@ import { ConfirmDialog, MessageDialog, ValidationSummaryDialog } from '../../com
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
-import { endOfDay, fmtDateTime, nowIso, parseDateInput } from '../../lib/dates'
+import { endOfDay, fmtDateTime, parseDateInput } from '../../lib/dates'
+import { ACTIVITY_FLAG_REASONS } from '../../api/contracts/admin'
 
-const REASONS = ['Suspicious Login Activity', 'Repeated Failed Login Attempts', 'Unauthorized Access Attempt', 'Other Suspicious Activity']
+const REASONS: readonly string[] = ACTIVITY_FLAG_REASONS
 
 export function ActivityListPage() {
   const { state } = useDemo()
@@ -100,8 +102,8 @@ export function ActivityListPage() {
 
 export function ActivityDetailPage() {
   const { id } = useParams()
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const a = state.activity.find((x) => x.id === id)
   const form = useForm({ reason: '', notes: '' })
@@ -123,13 +125,18 @@ export function ActivityDetailPage() {
   const confirm = async () => {
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setDialog('failed')
-    mutate((s) => {
-      const x = s.activity.find((y) => y.id === a.id)
-      if (x) x.flag = { reason: form.values.reason, notes: form.values.notes, by: me.username, at: nowIso() }
-      pushAudit(s, me, 'Activity Flagged', a.id, { newValue: form.values.reason })
-    })
+    if (r !== 'ok') {
+      setBusy(false)
+      return setDialog('failed')
+    }
+    try {
+      await api.admin.flagActivity({ id: a.id, reason: form.values.reason, notes: form.values.notes })
+    } catch (e) {
+      // 10A2: another administrator flagged it meanwhile.
+      return setDialog(isApiError(e, 'CONFLICT') ? 'already' : 'failed')
+    } finally {
+      setBusy(false)
+    }
     setDialog(null)
     setDone(true)
   }

@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Inbox, MailCheck } from 'lucide-react'
-import { useDemo, pushAudit } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
 import { useForm } from '../../components/ui/useForm'
@@ -87,20 +88,29 @@ export function ResetRequestPage() {
 }
 
 export function ResetNewPasswordPage() {
-  const { state, mutate } = useDemo()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const [params] = useSearchParams()
   const nav = useNavigate()
   const form = useForm({ password: '', confirm: '' })
+  const [busy, setBusy] = useState(false)
   const minPw = Math.max(10, state.policies.minPasswordLength)
   const errors = { password: V.password(form.values.password, minPw), confirm: V.confirmPassword(form.values.confirm, form.values.password) }
   const email = params.get('email') ?? ''
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.submit(errors, { password: 'New Password', confirm: 'Confirm Password' })) return
-    const user = state.users.find((u) => u.email.toLowerCase() === email.toLowerCase())
-    if (user) mutate((s) => pushAudit(s, user, 'Password Reset', user.username))
-    nav('/login', { state: { flash: 'Password Reset Successful.' } })
+    setBusy(true)
+    try {
+      // Only the password length is sent; the reset is recorded only when an account matches (3A2).
+      await api.auth.resetPassword({ email, passwordLength: form.values.password.length })
+      nav('/login', { state: { flash: 'Password Reset Successful.' } })
+    } catch {
+      toast('Unable to reset the password. Please try again.', 'error')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -108,7 +118,7 @@ export function ResetNewPasswordPage() {
       <form onSubmit={submit} noValidate>
         <TextField name="password" label="New Password" type="password" autoComplete="new-password" value={form.values.password} onChange={(e) => form.set('password', e.target.value)} status={form.status('password', errors.password)} base={REQ.password(minPw)} error={errors.password} />
         <TextField name="confirm" label="Confirm Password" type="password" autoComplete="new-password" value={form.values.confirm} onChange={(e) => form.set('confirm', e.target.value)} status={form.status('confirm', errors.confirm)} base={REQ.confirm} error={errors.confirm} />
-        <Button type="submit" className="w-full">
+        <Button type="submit" className="w-full" disabled={busy}>
           Reset Password
         </Button>
       </form>
