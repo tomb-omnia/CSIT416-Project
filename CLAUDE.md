@@ -4,13 +4,13 @@ This file guides Claude Code when working in this repository. Read it fully befo
 
 ## 1. What this project is
 
-PhishGuard is a cybersecurity compliance, education, and phishing defense platform designed by a CSIT 416 (IT Project Management) team at Montclair State University. The team's Use Case Specification Document (35 use cases, UC1 to UC35) describes the full system. Section 6 of that document, "UI Specifications (Prototype)", requires an **interactive, clickable prototype that simulates the look and feel of the final website**.
+PhishGuard is a cybersecurity compliance, education, and phishing defense platform designed by a CSIT 416 (IT Project Management) team at Montclair State University. The team's Use Case Specification Document (35 use cases, UC1 to UC35) describes the full system. Section 5 of that document, "UI Specifications (Prototype)", requires an **interactive, clickable prototype that simulates the look and feel of the final website**.
 
 This repository is that prototype. Its audience is the instructor and classmates during a demo, so every use case should be reachable and demonstrable by clicking through the interface.
 
 The prototype started as a frontend-only app with an in-memory mock store. It is now being extended with a **light backend and database** that runs locally, so that core data (users, reports, training, KB articles, logs) persists across reloads and between roles. The GitHub Pages site remains a frontend-only mockup. See Section 3.1 for the backend rules.
 
-Source of truth: `CSIT 416 - PhishGuard Use Cases.docx` (latest team version). When this file and the use case document disagree on a field rule or message string, follow the document, except where Section 9 below records a deliberate prototype decision.
+Source of truth: `project_docs/CSIT 416 - PhishGuard Use Cases.docx` (latest team version, all 35 UCs written, including UC25 to UC28). It replaces the earlier "Joshua Draft" PDF and the older `.docx` that lacked UC25 to UC28. `project_docs/` is gitignored, so each teammate keeps a local copy. When this file and the use case document disagree on a field rule or message string, follow the document, except where Section 9 below records a deliberate prototype decision.
 
 ## 2. The scope rule (most important section)
 
@@ -34,6 +34,7 @@ Still do NOT implement (keep these simulated):
 - File uploads for UC17. Read only name, size, and type in the browser; never send file contents to the backend.
 - Real authentication, MFA, password hashing, sessions, or tokens. Login stays a mock.
 - Real PDF generation unless trivial. A "Download PDF" button may open a print-styled preview page or download a placeholder file; label it as simulated in code comments.
+- Persistence in mock mode beyond the browser session. The existing optional `localStorage` toggle ("Keep data in this browser" in Demo Controls, wrapped in try/catch, with "Reset demo data") stays as is; it does nothing in full mode, where the database is the store.
 - Hosting for the backend, or heavy infrastructure: no microservices, message queues, caching layers, containers, or paid services.
 
 When unsure whether to build something, ask: "Would a person clicking through the demo notice it is missing?" If no, stub it.
@@ -72,7 +73,7 @@ Two ways the app runs:
 
 Stack:
 - **Hono or Express** (TypeScript) in a `server/` folder at the repo root. Pick one and do not mix.
-- **SQLite** through Node's built-in `node:sqlite` (Node 22+), so CI never compiles a native module. Use `better-sqlite3` or Drizzle only with a stated reason.
+- **SQLite** through Node's built-in `node:sqlite` (Node 22.13+, where it no longer needs a flag; CI uses Node 22), so CI never compiles a native module. Use `better-sqlite3` or Drizzle only with a stated reason.
 - **Vite dev proxy**: `vite.config.ts` forwards `/api/*` to the local server, so the frontend calls relative `/api/...` URLs and no CORS setup is needed.
 - Scripts to add: a server dev script, a combined script that runs frontend and server together, and `db:seed` (rebuild the database from the seed data).
 
@@ -255,7 +256,7 @@ Format: route, then what must be on screen, then the rules and alternate states 
 - Article page: full text, related articles, "Was this article helpful?" Yes/No (one rating per user), comment box (1 to 1,000 chars, not blank, profanity check against a tiny mock word list: "Submission of blacklisted words is not allowed.").
 - General Users and Training Coordinators see Published articles only.
 
-**UC26 Create Knowledge Base Article** `/kb/new` [EXTRAPOLATED, see Section 8]
+**UC26 Create Knowledge Base Article** `/kb/new` [see Section 8]
 
 **UC7 Approve Knowledge Base Articles** `/kb/pending` (Cybersecurity Officer)
 - Pending list, oldest first: name, short description, author, category, date submitted.
@@ -368,12 +369,12 @@ Format: route, then what must be on screen, then the rules and alternate states 
 - Table newest first: Report ID, type, submitted, reporter, status. Search by 8-digit Report ID ("Invalid Report ID. Please enter an 8-digit Report ID.") or username; filter by type, date, status.
 - Detail with evidence. "Begin Review" moves to Under Review (demo "being reviewed by another cybersecurity officer" on a seeded item). Notes 20 to 1500. Classification: Confirmed Phishing / Not Phishing / Needs further investigation. YES/NO confirm. Status becomes Resolved, or stays Under Review for further investigation. "Needs further investigation" offers a button to open a UC27 investigation.
 
-**UC27 Investigate Phishing Incident** `/security/investigations` [EXTRAPOLATED, see Section 8]
+**UC27 Investigate Phishing Incident** `/security/investigations` [see Section 8]
 
 ### Bulletins and checkup
 
-**UC25 Publish Phishing/Scam Bulletin Notice** [EXTRAPOLATED, see Section 8]
-**UC28 Publish Cyber Security Advisories** [EXTRAPOLATED, see Section 8]
+**UC25 Publish Phishing/Scam Bulletin Notice** [see Section 8]
+**UC28 Publish Cyber Security Advisories** [see Section 8]
 
 **UC32 Complete Personal Security Checkup** `/checkup`, `/checkup/history` (General User)
 - Intro with question count and estimated time, "Start Checkup". Four groups: password security, account protection, phishing awareness, device security (two multiple-choice questions each, as listed in the UC). One answer required per question.
@@ -381,9 +382,9 @@ Format: route, then what must be on screen, then the rules and alternate states 
 - Score 0 to 100: 80 to 100 GREEN "Good Security Practices", 50 to 79 YELLOW "Moderate Security Risk", 0 to 49 RED "High Security Risk". Recommendations generated from weak answers (enable MFA, unique passwords, update devices, take phishing training with a link to My Training).
 - "Personal Security Checkup Completed Successfully. Your Results Have Been Saved." History page lists past results.
 
-## 8. Extrapolated use cases
+## 8. UC25 to UC28 (originally extrapolated)
 
-UC25, UC26, UC27, and UC28 have names and actors in the document but no description or flows yet. Build them using the specs below, which follow the same patterns as the written use cases. Mark each file with `// [EXTRAPOLATED] pending team spec` so the team can reconcile later. If a teammate fills in the UC, the document wins and the screen should be updated.
+These were first built from the extrapolated specs below. The team has since written them (now in the `.docx`). The written flows are thinner than these specs, so the screens keep the extra fields and features below and add the document's flows on top: Cancel that discards changes, a review step before submitting, "Try Again" on save/publish failure, a "form could not be loaded" state (Demo Controls > Forms and records), UC25 bulletin drafts (Save Draft, and Cancel on the review step saves a draft per 8A1), and for UC27 an Evidence section, an incomplete-report notice, and a Record Findings form (findings required, status optional), which is the only place a case status changes besides Close Investigation. Where the document and the specs below conflict, the document wins.
 
 **UC26 Create Knowledge Base Article** `/kb/new`, `/kb/my-articles`
 - Actors (from doc): General User, Cybersecurity Officer, Training Coordinator.
@@ -467,7 +468,7 @@ Keep these as flags in `DemoStore`; feature code reads them in one helper (`simu
 ## 13. Working agreements for Claude
 
 - Before building a screen, re-read that UC's section in the document (or the summary above) and use its exact strings.
-- Build shared components (Section 5) first, then screens role by role: Auth, General User, Cybersecurity Officer, Training Coordinator, Site Administrator, then extrapolated UCs.
+- Build shared components (Section 5) first, then screens role by role: Auth, General User, Cybersecurity Officer, Training Coordinator, Site Administrator, then UC25 to UC28.
 - Keep validators pure and in `lib/validators.ts` so rules are easy to audit against the document.
 - Do not add dependencies beyond Section 3 without a stated reason.
 - Backend code is allowed within the rules of Section 3.1. Never commit real API keys, passwords, or `.env` files; never hardcode secrets in source.
