@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, DetailList, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -11,12 +12,11 @@ import { FieldGroup, PlainInput, SelectField, TextField } from '../../components
 import { Dialog, MessageDialog, ValidationSummaryDialog } from '../../components/ui/Dialog'
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
-import { assignmentId } from '../../lib/ids'
-import { fmtDate, nowIso, toDateInput } from '../../lib/dates'
+import { fmtDate, toDateInput } from '../../lib/dates'
 
 export default function AssignTrainingPage() {
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const form = useForm({ moduleId: '', users: [] as string[], deadline: '' })
   const v = form.values
@@ -48,13 +48,15 @@ export default function AssignTrainingPage() {
       return setDialog('failed')
     }
     const notified = (await simulate('notify')) === 'ok'
+    try {
+      await api.training.assign({ flow: 'standard', moduleId: v.moduleId, usernames: v.users, deadline: new Date(`${v.deadline}T23:59:00`).toISOString(), notify: notified })
+    } catch (e) {
+      setBusy(false)
+      // The module or users changed meanwhile (e.g. module removed, user deactivated): back to the form.
+      setStage('form')
+      return setDialog(isApiError(e, 'NOT_FOUND') ? 'notfound' : 'failed')
+    }
     setBusy(false)
-    mutate((s) => {
-      for (const u of v.users)
-        s.assignments.push({ id: assignmentId(), moduleId: v.moduleId, username: u, assignedAt: nowIso(), assignedBy: me.username, deadline: new Date(`${v.deadline}T23:59:00`).toISOString(), status: 'Not Started', sectionsDone: 0, completedAt: null, score: null })
-      if (notified) pushNotification(s, v.users, `New training assigned: ${mod!.title} (due ${fmtDate(new Date(`${v.deadline}T23:59:00`).toISOString())})`, '/my-training')
-      pushAudit(s, me, 'Training Assigned', mod!.title, { newValue: v.users.join(', ') })
-    })
     setNotifyFailed(!notified)
     setStage('done')
   }

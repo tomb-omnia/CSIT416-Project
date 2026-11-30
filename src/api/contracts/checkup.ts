@@ -1,3 +1,12 @@
-// Contracts for the checkup unit. Argument and result types shared by src/api/checkup.ts and server/routes/checkup.ts.
+// Contracts for UC32 Complete Personal Security Checkup.
 
-export {}
+export interface SubmitCheckupArgs {
+  /** Question id -> chosen answer index (see src/lib/checkup.ts). */
+  answers: Record<string, number>
+}
+
+export interface CheckupResultOut {
+  id: string
+  score: number
+  recommendations: string[]
+}

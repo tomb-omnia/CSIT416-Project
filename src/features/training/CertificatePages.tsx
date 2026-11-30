@@ -4,7 +4,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Award, Download, Printer, ShieldCheck } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { EmptyState, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -12,7 +13,6 @@ import { MessageDialog } from '../../components/ui/Dialog'
 import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { fmtDate, nowIso } from '../../lib/dates'
-import { certId } from '../../lib/ids'
 
 const ORG = 'Montclair State University, PhishGuard Security Awareness Program'
 
@@ -43,7 +43,8 @@ function CertificateCard({ name, module, completed, issued, id }: { name: string
 
 export function GenerateCertificatePage() {
   const { moduleId } = useParams()
-  const { state, mutate, simulate } = useDemo()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const m = state.modules.find((x) => x.id === moduleId)
@@ -60,14 +61,19 @@ export function GenerateCertificatePage() {
   const generate = async () => {
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setError('Unable to Save Training Certificate. Please Try Again.')
-    const id = certId()
-    mutate((s) => {
-      s.certificates.push({ id, username: me.username, moduleId: m.id, assignmentId: a.id, completionDate: a.completedAt ?? nowIso(), issueDate: nowIso() })
-      pushAudit(s, me, 'Certificate Issued', me.username, { newValue: `${m.title} (${id})` })
-    })
-    setGenerated(id)
+    if (r !== 'ok') {
+      setBusy(false)
+      return setError('Unable to Save Training Certificate. Please Try Again.')
+    }
+    try {
+      const { id } = await api.training.issueCertificate({ moduleId: m.id })
+      setGenerated(id)
+    } catch (e) {
+      // DUPLICATE: already issued (e.g. in another tab); the refreshed state shows the existing one.
+      if (!isApiError(e, 'DUPLICATE')) setError(isApiError(e) && e.code !== 'NETWORK' && e.code !== 'SERVER' ? e.message : 'Unable to Save Training Certificate. Please Try Again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   let body

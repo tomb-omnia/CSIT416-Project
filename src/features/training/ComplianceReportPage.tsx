@@ -3,7 +3,9 @@
 
 import { useState } from 'react'
 import { Download } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { useApi } from '../../api'
+import { COMPLIANCE_REPORT_TYPES } from '../../api/contracts/training'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -14,14 +16,13 @@ import { ValidationSummaryDialog } from '../../components/ui/Dialog'
 import { SimpleBarChart } from '../../components/ui/SimpleBarChart'
 import { useForm } from '../../components/ui/useForm'
 import { endOfDay, fmtDate, fmtDateTime, isPastDeadline, nowIso, parseDateInput, toDateInput } from '../../lib/dates'
-import { uid } from '../../lib/ids'
 import type { Assignment } from '../../store/types'
 
-const TYPES = ['Training Completion', 'Overdue Assignments', 'Assessment Scores', 'Full Compliance Summary']
+const TYPES: readonly string[] = COMPLIANCE_REPORT_TYPES
 
 export default function ComplianceReportPage() {
-  const { state, mutate, toast } = useDemo()
-  const me = useMe()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const today = new Date()
   const form = useForm({ type: '', start: toDateInput(new Date(today.getTime() - 90 * 86_400_000)), end: toDateInput(today), groups: [] as string[] })
   const v = form.values
@@ -35,7 +36,7 @@ export default function ComplianceReportPage() {
   const [report, setReport] = useState<{ id: string; at: string; type: string; rows: Assignment[] } | null>(null)
   const [noRecords, setNoRecords] = useState(false)
 
-  const generate = () => {
+  const generate = async () => {
     setNoRecords(false)
     if (!form.submit(errors, { type: 'Report type', dates: 'Date range', groups: 'Users or groups' })) return
     const members = new Set(v.groups.flatMap((g) => state.groups.find((x) => x.id === g)?.members ?? []))
@@ -44,12 +45,12 @@ export default function ComplianceReportPage() {
       setReport(null)
       return setNoRecords(true)
     }
-    const id = `RPT-${uid('').slice(1, 7).toUpperCase()}`
-    mutate((st) => {
-      st.complianceReports.unshift({ id, at: nowIso(), by: me.username, type: v.type })
-      pushAudit(st, me, 'Compliance Report Generated', id, { newValue: v.type })
-    })
-    setReport({ id, at: nowIso(), type: v.type, rows })
+    try {
+      const { id } = await api.training.generateComplianceReport({ type: v.type })
+      setReport({ id, at: nowIso(), type: v.type, rows })
+    } catch {
+      toast('The report could not be generated. Please try again.', 'error')
+    }
   }
 
   const rows = report?.rows ?? []

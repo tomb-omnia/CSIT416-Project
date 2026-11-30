@@ -8,14 +8,16 @@ import { Card, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
 import { ConfirmDialog, MessageDialog } from '../../components/ui/Dialog'
-import { uid } from '../../lib/ids'
-import { nowIso, fmtDateTime } from '../../lib/dates'
+import { fmtDateTime } from '../../lib/dates'
+import { gradeInboxSim, SIM_PASS, unansweredEmails, type SimAnswer } from '../../lib/grading'
+import { useApi } from '../../api'
 
-type Answer = 'Phishing' | 'Legitimate'
-const PASS = 70
+type Answer = SimAnswer
+const PASS = SIM_PASS
 
 export default function InboxSimPage() {
-  const { state, mutate, simulate } = useDemo()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const emails = state.simEmails
@@ -37,17 +39,25 @@ export default function InboxSimPage() {
   }
 
   const submit = async () => {
-    if (emails.some((e) => !answers[e.id])) return setIncomplete(true)
+    if (unansweredEmails(emails, answers).length) return setIncomplete(true)
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setError('Results Could Not Be Saved. Please Try Again')
-    mutate((s) => s.simResults.unshift({ id: uid('SIM'), username: me.username, at: nowIso(), score }))
-    setStage('results')
+    if (r !== 'ok') {
+      setBusy(false)
+      return setError('Results Could Not Be Saved. Please Try Again')
+    }
+    try {
+      // The stored score is computed from the answers by the data layer (the server in full mode).
+      await api.training.submitInboxSim({ answers })
+      setStage('results')
+    } catch {
+      setError('Results Could Not Be Saved. Please Try Again')
+    } finally {
+      setBusy(false)
+    }
   }
 
-  const correct = emails.filter((e) => answers[e.id] === (e.isPhishing ? 'Phishing' : 'Legitimate'))
-  const score = emails.length ? Math.round((correct.length / emails.length) * 100) : 0
+  const { correct, score } = gradeInboxSim(emails, answers)
 
   if (stage === 'intro')
     return (
