@@ -12,11 +12,14 @@ import { TextArea } from '../../components/ui/RequirementField'
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
-import { fmtDate, fmtDateTime, nowIso } from '../../lib/dates'
-import { uid } from '../../lib/ids'
+import { fmtDate, fmtDateTime } from '../../lib/dates'
+import { isApiError, useApi } from '../../api'
+import { KB_MESSAGES } from '../../api/contracts/kb'
 import type { Article } from '../../store/types'
 
-export const KB_CATEGORIES = ['Phishing', 'Account Security', 'Phone and Text', 'Devices', 'Reporting', 'Policies']
+import { KB_CATEGORIES } from '../../lib/contentRules'
+
+export { KB_CATEGORIES }
 
 /** Simple keyword relevance: title x5, tags x3, summary x2, body x1. */
 function score(a: Article, words: string[]) {
@@ -144,23 +147,22 @@ export function KbPortalPage() {
 
 export function ArticlePage() {
   const { articleId } = useParams()
-  const { state, mutate, toast } = useDemo()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const me = useMe()
   const a = state.articles.find((x) => x.id === articleId)
   const form = useForm({ comment: '' })
   const err = V.comment(form.values.comment)
   const [rateMsg, setRateMsg] = useState<string | null>(null)
+  const [posting, setPosting] = useState(false)
   const counted = useRef(false)
 
   useEffect(() => {
     if (a?.status === 'Published' && !counted.current) {
       counted.current = true
-      mutate((s) => {
-        const x = s.articles.find((y) => y.id === a.id)
-        if (x) x.views += 1
-      })
+      api.kb.recordView({ id: a.id }).catch(() => undefined)
     }
-  }, [a?.id, a?.status, mutate])
+  }, [a?.id, a?.status, api])
 
   const back = { to: '/kb', label: 'Knowledge Base' }
   const canSee = a && (a.status === 'Published' || a.author === me.username || me.role === 'officer')
@@ -176,20 +178,29 @@ export function ArticlePage() {
   const myRating = a.ratings[me.username]
   const yes = Object.values(a.ratings).filter((r) => r === 'yes').length
 
-  const rate = (r: 'yes' | 'no') => {
-    if (myRating) return setRateMsg('You have already rated this article.') // 7A2: refuse resubmission
-    mutate((s) => {
-      const x = s.articles.find((y) => y.id === a.id)
-      if (x) x.ratings[me.username] = r
-    })
-    setRateMsg('Thanks for your feedback.')
+  const rate = async (r: 'yes' | 'no') => {
+    if (myRating) return setRateMsg(KB_MESSAGES.alreadyRated) // 7A2: refuse resubmission
+    try {
+      await api.kb.rate({ id: a.id, rating: r })
+      setRateMsg('Thanks for your feedback.')
+    } catch (e) {
+      // 7A2 from another tab, or 7A1 the article was unpublished meanwhile.
+      setRateMsg(isApiError(e) && (e.code === 'DUPLICATE' || e.code === 'NOT_FOUND') ? e.message : 'Unable to save your rating. Please try again.')
+    }
   }
-  const post = (e: React.FormEvent) => {
+  const post = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.submit({ comment: err })) return
-    mutate((s) => s.articles.find((y) => y.id === a.id)?.comments.push({ id: uid('c'), user: me.username, at: nowIso(), text: form.values.comment.trim() }))
-    form.reset({ comment: '' })
-    toast('Your comment has been posted.')
+    setPosting(true)
+    try {
+      await api.kb.addComment({ id: a.id, text: form.values.comment })
+      form.reset({ comment: '' })
+      toast('Your comment has been posted.')
+    } catch (ex) {
+      toast(isApiError(ex) && ex.code !== 'NETWORK' && ex.code !== 'SERVER' ? ex.message : 'Unable to post your comment. Please try again.', 'error')
+    } finally {
+      setPosting(false)
+    }
   }
 
   return (
@@ -239,7 +250,7 @@ export function ArticlePage() {
               </ul>
               <form onSubmit={post} noValidate>
                 <TextArea name="comment" label="Add a comment" rows={3} value={form.values.comment} onChange={(e) => form.set('comment', e.target.value)} status={form.status('comment', err)} base={REQ.comment} error={err} counter={{ value: form.values.comment.length, max: 1000 }} />
-                <Button type="submit">Post Comment</Button>
+                <Button type="submit" disabled={posting}>Post Comment</Button>
               </form>
             </Card>
           )}

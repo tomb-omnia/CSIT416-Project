@@ -3,14 +3,15 @@
 import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Check, Highlighter, Strikethrough, Trash2, Undo2, X } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
 import { DataTable } from '../../components/ui/DataTable'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { RichText } from '../../components/ui/RichText'
-import { fmtDate, nowIso } from '../../lib/dates'
+import { fmtDate } from '../../lib/dates'
 import { uid } from '../../lib/ids'
 import { AnnotatedText, AnnotationNotes } from './ArticleEditorPages'
 import type { Annotation } from '../../store/types'
@@ -42,8 +43,8 @@ export function PendingArticlesPage() {
 
 export function ReviewArticlePage() {
   const { id } = useParams()
-  const { state, mutate, toast } = useDemo()
-  const me = useMe()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const a = state.articles.find((x) => x.id === id)
   const [mode, setMode] = useState<'view' | 'revise' | 'reject'>('view')
@@ -76,31 +77,18 @@ export function ReviewArticlePage() {
     window.getSelection()?.removeAllRanges()
   }
 
-  const finish = () => {
+  const finish = async () => {
     const kind = confirm
+    if (!kind) return
     setConfirm(null)
-    mutate((s) => {
-      const x = s.articles.find((y) => y.id === a.id)
-      if (!x) return
-      if (kind === 'approve') {
-        x.status = 'Published'
-        x.publishedAt = nowIso()
-        x.updatedAt = nowIso()
-        x.approvedBy = me.username
-        pushNotification(s, a.author, `Your article, ${a.title} has been approved and published.`, `/kb/${a.id}`)
-        pushAudit(s, me, 'Article Published', a.title)
-      } else if (kind === 'revise') {
-        x.status = 'Awaiting Revision'
-        x.review = { annotations, remark, by: me.username, at: nowIso() }
-        pushNotification(s, a.author, `Your article "${a.title}" needs revision.`, `/kb/edit/${a.id}`)
-        pushAudit(s, me, 'Article Revision Requested', a.title)
-      } else {
-        x.status = 'Rejected'
-        x.rejection = { comment: remark, by: me.username, at: nowIso() }
-        pushNotification(s, a.author, `Your article "${a.title}" was rejected.${remark ? ` Reason: ${remark}` : ''}`, '/kb/my-articles')
-        pushAudit(s, me, 'Article Rejected', a.title)
-      }
-    })
+    try {
+      await api.kb.review({ id: a.id, decision: kind, annotations, remark })
+    } catch (e) {
+      // Another officer reviewed it first (the queue has refreshed), or the save failed.
+      toast(isApiError(e, 'CONFLICT') || isApiError(e, 'NOT_FOUND') ? e.message : 'Unable to save your review. Please try again.', 'error')
+      if (isApiError(e, 'CONFLICT') || isApiError(e, 'NOT_FOUND')) nav('/kb/pending')
+      return
+    }
     toast(kind === 'approve' ? 'Article published.' : kind === 'revise' ? 'Revision requested.' : 'Article rejected.')
     nav('/kb/pending')
   }
