@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -10,12 +11,11 @@ import { PlainInput, RequirementMessage, TextField } from '../../components/ui/R
 import { Dialog, MessageDialog, ValidationSummaryDialog } from '../../components/ui/Dialog'
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
-
-const fmtMinutes = (m: number) => (m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} minutes`)
+import { fmtMinutes, policyChanges } from '../../lib/policyChanges'
 
 export default function PoliciesPage() {
-  const { state, mutate, simulate, toast } = useDemo()
-  const me = useMe()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const p = state.policies
   const initial = { minPasswordLength: String(p.minPasswordLength), failedAttempts: String(p.failedAttempts), inactivityMonths: String(p.inactivityMonths), sessionTimeoutMinutes: String(p.sessionTimeoutMinutes), approvedDomains: [...p.approvedDomains] }
   const form = useForm(initial)
@@ -34,12 +34,9 @@ export default function PoliciesPage() {
     sessionTimeoutMinutes: V.wholeInRange(v.sessionTimeoutMinutes, 15, 1440),
     approvedDomains: v.approvedDomains.length ? null : 'At least one approved domain is required.',
   }
-  const changes: [string, string, string][] = []
-  if (Number(v.minPasswordLength) !== p.minPasswordLength) changes.push(['Minimum Password Length', `${p.minPasswordLength}`, v.minPasswordLength])
-  if (Number(v.failedAttempts) !== p.failedAttempts) changes.push(['Failed login attempts before deactivation', `${p.failedAttempts}`, v.failedAttempts])
-  if (Number(v.inactivityMonths) !== p.inactivityMonths) changes.push(['Months of inactivity before deactivation', `${p.inactivityMonths}`, v.inactivityMonths])
-  if (Number(v.sessionTimeoutMinutes) !== p.sessionTimeoutMinutes) changes.push(['Session Timeout', fmtMinutes(p.sessionTimeoutMinutes), fmtMinutes(Number(v.sessionTimeoutMinutes))])
-  if (v.approvedDomains.join(',') !== p.approvedDomains.join(',')) changes.push(['Approved Registration Domains', p.approvedDomains.join(', '), v.approvedDomains.join(', ') || '(none)'])
+  const next = { minPasswordLength: Number(v.minPasswordLength), failedAttempts: Number(v.failedAttempts), inactivityMonths: Number(v.inactivityMonths), sessionTimeoutMinutes: Number(v.sessionTimeoutMinutes), approvedDomains: v.approvedDomains }
+  // Same diff the data layer uses to write one audit entry per changed setting.
+  const changes = policyChanges(p, next)
 
   const addDomain = () => {
     const err = V.approvedDomain(newDomain, v.approvedDomains)
@@ -60,13 +57,19 @@ export default function PoliciesPage() {
   const confirm = async () => {
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    setReview(false)
-    if (r !== 'ok') return setFailed(true)
-    mutate((s) => {
-      s.policies = { minPasswordLength: Number(v.minPasswordLength), failedAttempts: Number(v.failedAttempts), inactivityMonths: Number(v.inactivityMonths), sessionTimeoutMinutes: Number(v.sessionTimeoutMinutes), approvedDomains: v.approvedDomains }
-      changes.forEach(([k, o, n]) => pushAudit(s, me, 'Policy Changed', k, { oldValue: o, newValue: n }))
-    })
+    if (r !== 'ok') {
+      setBusy(false)
+      setReview(false)
+      return setFailed(true)
+    }
+    try {
+      await api.admin.updatePolicies(next)
+    } catch {
+      return setFailed(true)
+    } finally {
+      setBusy(false)
+      setReview(false)
+    }
     setRemovedWarning(false)
     form.reset({ ...v })
     toast('Security policies updated successfully.')

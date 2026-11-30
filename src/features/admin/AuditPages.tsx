@@ -3,7 +3,8 @@
 
 import { useState } from 'react'
 import { Download, Flag } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { DetailList, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -62,8 +63,8 @@ function AuditTable({ rows, empty, onFlag }: { rows: AuditEntry[]; empty: string
 }
 
 export function AuditLogPage() {
-  const { state, mutate, toast } = useDemo()
-  const me = useMe()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const [f, setF] = useState({ start: '', end: '', type: '', username: '' })
   const [applied, setApplied] = useState<typeof f | null>(null)
   const [touched, setTouched] = useState(false)
@@ -104,16 +105,16 @@ export function AuditLogPage() {
     a.download = `audit_log_${start}_${end}.csv`
     a.click()
     URL.revokeObjectURL(url)
-    mutate((s) => pushAudit(s, me, 'Audit Export', `audit_log_${start}_${end}.csv`, { newValue: `${rows.length} entries` }))
+    api.admin.recordAuditExport({ fileName: `audit_log_${start}_${end}.csv`, count: rows.length }).catch(() => undefined)
     toast(`Exported ${rows.length} entries.`)
   }
-  const flag = (e: AuditEntry) => {
-    mutate((s) => {
-      const x = s.audit.find((y) => y.id === e.id)
-      if (x) x.flagged = true
-      pushAudit(s, me, 'Audit Entry Flagged', e.id)
-    })
-    toast('Record flagged and added to Flagged Audit Entries.')
+  const flag = async (e: AuditEntry) => {
+    try {
+      await api.admin.flagAuditEntry({ id: e.id })
+      toast('Record flagged and added to Flagged Audit Entries.')
+    } catch (err) {
+      toast(isApiError(err, 'CONFLICT') || isApiError(err, 'NOT_FOUND') ? err.message : 'Unable to save your changes. Please try again.', 'error')
+    }
   }
 
   const dStatus = !touched ? 'neutral' : dateErr ? 'error' : 'ok'
