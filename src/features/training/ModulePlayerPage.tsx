@@ -3,18 +3,20 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2, XCircle } from 'lucide-react'
-import { useDemo, useMe, pushNotification } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
 import { ProgressBar } from '../../components/ui/Wizard'
 import { MessageDialog } from '../../components/ui/Dialog'
 import { RichText } from '../../components/ui/RichText'
-import { nowIso, fmtDate } from '../../lib/dates'
+import { fmtDate } from '../../lib/dates'
 
 export default function ModulePlayerPage() {
   const { moduleId } = useParams()
-  const { state, mutate, simulate } = useDemo()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const m = state.modules.find((x) => x.id === moduleId)
@@ -27,13 +29,10 @@ export default function ModulePlayerPage() {
   const [finished, setFinished] = useState(false)
 
   // 5A1: opening a module marks it In Progress, so leaving mid-way keeps that status.
+  const startId = a && a.status === 'Not Started' ? a.id : null
   useEffect(() => {
-    if (a && a.status === 'Not Started')
-      mutate((s) => {
-        const x = s.assignments.find((y) => y.id === a.id)
-        if (x) x.status = 'In Progress'
-      })
-  }, [a, mutate])
+    if (startId) api.training.startModule({ assignmentId: startId }).catch(() => undefined)
+  }, [startId, api])
 
   if (!m) return <Blocked title="Module Not Found" />
   if (!a) return <Blocked title="Access Denied" detail="This module is not assigned to you." />
@@ -49,19 +48,20 @@ export default function ModulePlayerPage() {
   const saveProgress = async (n: number) => {
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
     if (r !== 'ok') {
+      setBusy(false)
       setError('Progress Could Not Be Saved')
       return false
     }
-    mutate((s) => {
-      const x = s.assignments.find((y) => y.id === a.id)
-      if (x && x.status !== 'Completed') {
-        x.sectionsDone = Math.max(x.sectionsDone, n)
-        x.status = 'In Progress'
-      }
-    })
-    return true
+    try {
+      await api.training.saveProgress({ assignmentId: a.id, sectionsDone: n })
+      return true
+    } catch {
+      setError('Progress Could Not Be Saved')
+      return false
+    } finally {
+      setBusy(false)
+    }
   }
 
   const next = async () => {
@@ -73,19 +73,18 @@ export default function ModulePlayerPage() {
     if (!sectionDone) return setError('Training Incomplete')
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setError('Completion Update Failed. Please Try Again')
-    mutate((s) => {
-      const x = s.assignments.find((y) => y.id === a.id)
-      if (x) {
-        x.status = 'Completed'
-        x.sectionsDone = total
-        x.completedAt = nowIso()
-        x.score = 100
-      }
-      pushNotification(s, a.assignedBy, `${me.username} completed "${m.title}".`, '/training/reports')
-    })
-    setFinished(true)
+    if (r !== 'ok') {
+      setBusy(false)
+      return setError('Completion Update Failed. Please Try Again')
+    }
+    try {
+      await api.training.completeModule({ assignmentId: a.id })
+      setFinished(true)
+    } catch {
+      setError('Completion Update Failed. Please Try Again')
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (finished)

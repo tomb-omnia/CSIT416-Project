@@ -4,6 +4,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # The local backend is never built or published (CLAUDE.md Section 3.1).
+    paths-ignore: ['server/**', '.env.example']
   workflow_dispatch: # also allows a manual run from the Actions tab
 
 permissions:

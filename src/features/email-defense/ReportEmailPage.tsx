@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
-import { useDemo, useMe, pushNotification } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
 import { useForm } from '../../components/ui/useForm'
@@ -13,13 +14,11 @@ import { Button, LinkButton } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Steps } from '../../components/ui/Wizard'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { reportId } from '../../lib/ids'
-import { nowIso } from '../../lib/dates'
-import { scanLink } from '../../store/mockRules'
-import type { EmailReport } from '../../store/types'
+import { emailReportDupKey } from '../../lib/dedupe'
 
 export default function ReportEmailPage() {
-  const { state, mutate, simulate } = useDemo()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const me = useMe()
   const nav = useNavigate()
   const [params] = useSearchParams()
@@ -39,25 +38,24 @@ export default function ReportEmailPage() {
       setStep((s) => Math.max(s, first))
       return
     }
-    const dup = state.reports.some((r) => r.kind === 'email' && r.reporter === me.username && r.sender.toLowerCase() === v.sender.trim().toLowerCase() && r.subject.trim().toLowerCase() === v.subject.trim().toLowerCase())
-    if (dup) return setDialog('duplicate')
+    // 8A2: checked before the save so the duplicate dialog shows first; the data layer
+    // (and the database's UNIQUE key in full mode) enforces it again.
+    const key = emailReportDupKey(me.username, v.sender, v.subject)
+    if (state.reports.some((r) => r.kind === 'email' && emailReportDupKey(r.reporter, r.sender, r.subject) === key)) return setDialog('duplicate')
     setBusy(true)
     const res = await simulate('save')
-    setBusy(false)
-    if (res !== 'ok') return setDialog('failed')
-    const id = reportId(state.reports.map((r) => r.id))
-    const urls = v.content.match(/https?:\/\/[^\s"'<>]+/g) ?? []
-    const domain = v.sender.split('@')[1]?.toLowerCase() ?? ''
-    const malicious = urls.some((u) => scanLink(u, state.blocklist).verdict === 'Malicious') || state.blocklist.some((b) => b.domain === domain)
-    const report: EmailReport = {
-      kind: 'email', id, reporter: me.username, sender: v.sender.trim(), subject: v.subject, content: v.content, submittedAt: nowIso(), status: 'Pending Review',
-      scan: malicious ? 'Malicious' : urls.length ? 'Suspicious' : 'Clean',
+    if (res !== 'ok') {
+      setBusy(false)
+      return setDialog('failed')
     }
-    mutate((s) => {
-      s.reports.push(report)
-      pushNotification(s, s.users.filter((u) => u.role === 'officer').map((u) => u.username), `New reported email ${id} is pending review.`, '/security/reports')
-    })
-    setDone(id)
+    try {
+      const { id } = await api.email.submitReport({ sender: v.sender, subject: v.subject, content: v.content })
+      setDone(id)
+    } catch (err) {
+      setDialog(isApiError(err, 'DUPLICATE') ? 'duplicate' : 'failed')
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (done)

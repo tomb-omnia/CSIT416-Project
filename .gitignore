@@ -8,3 +8,15 @@ project_docs/
 
 # Claude Code conversation exports (YYYY-MM-DD-HHMMSS-*.txt)
 [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-*.txt
+
+# Local backend database (CLAUDE.md Section 3.1): each developer builds it with `npm run db:seed`
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+.env
+.env.local
+
+# Claude Code agent worktrees
+.claude/

@@ -3,6 +3,7 @@
 import { Link } from 'react-router-dom'
 import { Bell, Construction, Lock } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { Card, EmptyState, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { fmtDateTime } from '../../lib/dates'
@@ -10,7 +11,8 @@ import { HOME } from '../../components/layout/nav'
 import { ROLE_LABEL, type Role } from '../../store/types'
 
 export function NotificationsPage() {
-  const { state, mutate } = useDemo()
+  const { state } = useDemo()
+  const api = useApi()
   const me = useMe()
   const mine = state.notifications.filter((n) => n.to === me.username)
   return (
@@ -19,7 +21,7 @@ export function NotificationsPage() {
         title="Notifications"
         subtitle="Messages from PhishGuard about your reports, training, and security alerts."
         actions={
-          <Button variant="secondary" onClick={() => mutate((s) => s.notifications.forEach((n) => n.to === me.username && (n.read = true)))}>
+          <Button variant="secondary" onClick={() => api.notifications.markAllRead().catch(() => undefined)}>
             Mark all read
           </Button>
         }
@@ -42,12 +44,9 @@ export function NotificationsPage() {
                 <Link
                   to={n.link}
                   className="text-sm text-accent-700 hover:underline"
-                  onClick={() =>
-                    mutate((s) => {
-                      const x = s.notifications.find((y) => y.id === n.id)
-                      if (x) x.read = true
-                    })
-                  }
+                  onClick={() => {
+                    api.notifications.markRead({ id: n.id }).catch(() => undefined)
+                  }}
                 >
                   View
                 </Link>
@@ -61,7 +60,7 @@ export function NotificationsPage() {
 }
 
 export function AboutPage() {
-  const { me } = useDemo()
+  const { me, mode } = useDemo()
   return (
     <div className={me ? '' : 'mx-auto max-w-3xl px-4 py-10'}>
       <PageHeader title="About this prototype" back={me ? undefined : { to: '/login', label: 'Back to login' }} />
@@ -71,9 +70,13 @@ export function AboutPage() {
             PhishGuard is a cybersecurity compliance, education, and phishing defense platform designed by a CSIT 416 (IT Project Management) team at Montclair State University. This is the
             interactive, clickable prototype described in Section 5 of the team's Use Case Specification Document.
           </p>
-          <p className="mt-3 font-medium">This is a non-functional prototype. All data is simulated and resets when the page is reloaded.</p>
+          <p className="mt-3 font-medium">
+            {mode === 'backend'
+              ? 'This is a prototype using simulated data. It is running against the local PhishGuard server, so changes are saved in a database on this computer.'
+              : 'This is a non-functional prototype. All data is simulated and resets when the page is reloaded.'}
+          </p>
           <ul className="mt-3 list-disc space-y-1 pl-6 text-sm text-slate-700">
-            <li>No backend, database, real authentication, or email sending exists.</li>
+            <li>Login is a mock and no email is ever sent. A light local server and database can be run on a developer's machine; this public site always uses in-browser mock data.</li>
             <li>Organizational email integration (required by UC15 to UC20) is simulated with seed data.</li>
             <li>Link, attachment, and sender verdicts come from simple deterministic mock rules.</li>
             <li>UC25 to UC28 follow the team's written specifications; a few extra fields from earlier drafts are kept for the demo.</li>
@@ -112,7 +115,7 @@ export function AccessDenied({ allowed }: { allowed: Role[] }) {
       <p className="mt-2 text-slate-600">This page is available to: {allowed.map((r) => ROLE_LABEL[r]).join(', ')}.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {allowed.map((r) => (
-          <Button key={r} variant="secondary" onClick={() => switchRole(r)}>
+          <Button key={r} variant="secondary" onClick={() => switchRole(r).catch(() => undefined)}>
             Switch to {ROLE_LABEL[r]}
           </Button>
         ))}

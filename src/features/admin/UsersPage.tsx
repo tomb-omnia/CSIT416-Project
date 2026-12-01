@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { Search, Trash2, UserCog, UserMinus, UserPlus } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, DetailList, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -16,7 +17,8 @@ type Action = { kind: 'role'; newRole: Role } | { kind: 'delete' } | { kind: 'de
 const ASSIGNABLE: Role[] = ['general', 'trainer', 'officer'] // Section 9: Site Administrator is not offered
 
 export default function UsersPage() {
-  const { state, mutate, toast } = useDemo()
+  const { state, toast } = useDemo()
+  const api = useApi()
   const me = useMe()
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState('')
@@ -37,27 +39,15 @@ export default function UsersPage() {
     setAction(null)
     setStep(null)
   }
-  const apply = () => {
+  const apply = async () => {
     if (!user || !action) return
     const u = user.username
-    mutate((s) => {
-      const x = s.users.find((y) => y.username === u)
-      if (!x) return
-      if (action.kind === 'role') {
-        pushAudit(s, me, 'Role Changed', u, { oldValue: ROLE_LABEL[x.role], newValue: ROLE_LABEL[action.newRole] })
-        pushNotification(s, u, `Your role has been changed from ${ROLE_LABEL[x.role]} to ${ROLE_LABEL[action.newRole]}.`)
-        x.role = action.newRole
-      } else if (action.kind === 'deactivate') {
-        pushAudit(s, me, 'Account Deactivated', u, { oldValue: x.status, newValue: 'Deactivated' })
-        x.status = 'Deactivated'
-      } else if (action.kind === 'reactivate') {
-        pushAudit(s, me, 'Account Reactivated', u, { oldValue: x.status, newValue: 'Active' })
-        x.status = 'Active'
-      } else {
-        pushAudit(s, me, 'Account Deleted', u, { oldValue: `${ROLE_LABEL[x.role]}, ${x.status}`, newValue: 'Deleted' })
-        s.users = s.users.filter((y) => y.username !== u)
-      }
-    })
+    try {
+      await api.admin.manageUser({ username: u, action: action.kind, newRole: action.kind === 'role' ? action.newRole : undefined })
+    } catch (e) {
+      cancel()
+      return toast(isApiError(e) && e.code !== 'NETWORK' && e.code !== 'SERVER' ? e.message : 'Unable to save your changes. Please try again.', 'error')
+    }
     toast(action.kind === 'role' ? `Role updated for ${u}.` : action.kind === 'delete' ? `${u} was deleted. Active sessions were ended.` : action.kind === 'deactivate' ? `${u} was deactivated. Active sessions were ended.` : `${u} was reactivated with their previous role.`)
     if (action.kind === 'delete') setSel(null)
     setNewRole('')

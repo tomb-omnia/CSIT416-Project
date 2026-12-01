@@ -1,4 +1,6 @@
 const DAY = 86_400_000
+// Pinned so text the local backend writes into notifications matches what the browser shows.
+const LOCALE = 'en-US'
 
 export const daysAgo = (d: number, h = 0) => new Date(Date.now() - d * DAY - h * 3_600_000).toISOString()
 export const daysAhead = (d: number) => new Date(Date.now() + d * DAY).toISOString()
@@ -6,11 +8,11 @@ export const nowIso = () => new Date().toISOString()
 
 export function fmtDate(iso: string | null | undefined) {
   if (!iso) return '-'
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return new Date(iso).toLocaleDateString(LOCALE, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 export function fmtDateTime(iso: string | null | undefined) {
   if (!iso) return '-'
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(LOCALE, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

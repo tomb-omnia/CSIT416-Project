@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BarChart3, ExternalLink, Plus, ShieldCheck } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo, useMe } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button, LinkButton } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -14,7 +15,7 @@ import { Steps } from '../../components/ui/Wizard'
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
-import { fmtDateTime, nowIso, toDateTimeInput } from '../../lib/dates'
+import { fmtDateTime, toDateTimeInput } from '../../lib/dates'
 import { Logo } from '../../components/layout/AppShell'
 import type { PhishingTest } from '../../store/types'
 
@@ -71,8 +72,8 @@ export function PhishingTestListPage() {
 }
 
 export function CreatePhishingTestPage() {
-  const { state, mutate, simulate, toast } = useDemo()
-  const me = useMe()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const form = useForm({ name: '', templateId: '', subject: '', groupIds: [] as string[], mode: 'now' as 'now' | 'schedule', sendAt: '' })
   const v = form.values
@@ -106,20 +107,23 @@ export function CreatePhishingTestPage() {
       return setDialog('failed')
     }
     const emailOk = v.mode === 'now' ? (await simulate('email')) === 'ok' : true
-    setBusy(false)
-    setConfirm(false)
-    const id = `PT-${Math.floor(400 + Math.random() * 500)}`
-    const status: PhishingTest['status'] = !emailOk ? 'Draft' : v.mode === 'now' ? 'Sent' : 'Scheduled'
-    mutate((s) => {
-      s.tests.unshift({
-        id, name: v.name.trim(), templateId: v.templateId, subject: v.subject, groupIds: v.groupIds, status,
-        sendAt: v.mode === 'now' ? nowIso() : new Date(v.sendAt).toISOString(), createdBy: me.username, createdAt: nowIso(),
-        results: status === 'Sent' ? [...recipients].map((u) => ({ username: u, received: true, opened: false, clicked: false, reported: false })) : [], summaries: [],
+    let created
+    try {
+      created = await api.tests.create({
+        name: v.name, templateId: v.templateId, subject: v.subject, groupIds: v.groupIds, mode: v.mode,
+        sendAt: v.mode === 'schedule' ? new Date(v.sendAt).toISOString() : undefined, emailFailed: !emailOk,
       })
-      pushAudit(s, me, 'Phishing Test Created', v.name.trim(), { newValue: `${status}, ${recipients.size} recipients` })
-    })
-    if (!emailOk) return setDialog('draft')
-    toast(v.mode === 'now' ? `${recipients.size} recipients have received the test.` : `Phishing test created. ${recipients.size} recipients will receive the test.`)
+    } catch (e) {
+      // e.g. another officer used the same test name meanwhile: show the requirement message.
+      if (isApiError(e, 'DUPLICATE') || isApiError(e, 'VALIDATION')) toast(e.message, 'error')
+      else setDialog('failed')
+      return
+    } finally {
+      setBusy(false)
+      setConfirm(false)
+    }
+    if (created.status === 'Draft') return setDialog('draft')
+    toast(v.mode === 'now' ? `${created.recipients} recipients have received the test.` : `Phishing test created. ${created.recipients} recipients will receive the test.`)
     nav('/phishing-tests')
   }
 

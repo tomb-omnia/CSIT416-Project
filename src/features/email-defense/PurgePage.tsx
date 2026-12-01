@@ -3,7 +3,9 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
+import { pickFailedIds, purgeCriteriaLabel } from '../../lib/purge'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { RequirementMessage, TextArea } from '../../components/ui/RequirementField'
@@ -16,8 +18,8 @@ import { endOfDay, fmtDateTime, parseDateInput } from '../../lib/dates'
 import type { MailboxEmail } from '../../store/types'
 
 export default function PurgePage() {
-  const { state, mutate, simulate, toast } = useDemo()
-  const me = useMe()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const [params] = useSearchParams()
   const [c, setC] = useState({ sender: params.get('sender') ?? '', domain: params.get('domain') ?? '', keyword: params.get('keyword') ?? '', start: '', end: '' })
@@ -32,12 +34,14 @@ export default function PurgePage() {
   const [dialog, setDialog] = useState<null | 'none' | 'unavailable' | 'done' | 'partial'>(null)
   const [retryFailed, setRetryFailed] = useState(false)
   const [doneMsg, setDoneMsg] = useState('')
+  const [failedIds, setFailedIds] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
 
   const cErr = V.purgeCriteria(c)
   const reasonErr = V.purgeReason(reason)
   const sel = useMemo(() => (results ?? []).filter((r) => selected.includes(r.id)), [results, selected])
   const totalInboxes = sel.reduce((n, r) => n + r.inboxes, 0)
-  const failedInboxes = sel.flatMap((r) => r.recipients).slice(0, 2)
+  const failedInboxes = state.mailbox.filter((m) => failedIds.includes(m.id)).flatMap((m) => m.recipients)
 
   const search = () => {
     setCTouched(true)
@@ -66,32 +70,50 @@ export default function PurgePage() {
     setConfirm(true)
   }
 
+  /** Run the purge for `ids`; a partial outcome fails the last one (see pickFailedIds). */
+  const runPurge = async (ids: string[]): Promise<'ok' | 'partial' | 'unavailable' | 'error'> => {
+    const res = await simulate('purge')
+    if (res === 'unavailable') return 'unavailable'
+    const failed = res === 'partial' ? pickFailedIds(ids) : []
+    try {
+      const out = await api.purge.purgeEmails({ ids, failedIds: failed, criteria: purgeCriteriaLabel(c), reason })
+      setFailedIds(failed)
+      setDoneMsg(`Purge complete. ${out.emails} emails were removed from ${out.inboxes} mailboxes`)
+      return failed.length ? 'partial' : 'ok'
+    } catch (e) {
+      setError(isApiError(e) ? e.message : 'Purge unsuccessful. Please try again later.')
+      return 'error'
+    }
+  }
+
   const doPurge = async () => {
     setBusy(true)
-    const res = await simulate('purge')
+    const out = await runPurge(sel.map((x) => x.id))
     setBusy(false)
     setConfirm(false)
-    if (res === 'unavailable') return setDialog('unavailable')
-    const isPartial = res === 'partial'
-    const ids = sel.map((x) => x.id)
-    const purgedPairs = sel.map((x) => `${x.sender}|${x.subject}`.toLowerCase())
-    mutate((s) => {
-      s.mailbox.forEach((m) => ids.includes(m.id) && (m.purged = true))
-      const resolved: string[] = []
-      s.reports.forEach((r) => {
-        if (r.kind === 'email' && purgedPairs.includes(`${r.sender}|${r.subject}`.toLowerCase()) && r.status !== 'Resolved, email has been purged') {
-          r.status = 'Resolved, email has been purged'
-          resolved.push(r.reporter)
-        }
-      })
-      pushAudit(s, me, 'Email Purged', `criteria: ${[c.sender, c.domain, c.keyword, c.start && `${c.start} to ${c.end}`].filter(Boolean).join(', ')}`, {
-        newValue: `${sel.length} emails, ${totalInboxes} inboxes. Reason: ${reason}`,
-        result: isPartial ? 'Failure' : 'Success',
-      })
-      if (resolved.length) pushNotification(s, resolved, 'An email you reported was confirmed malicious and has been purged from all inboxes. Thank you for using Phishguard.', '/my-reports')
-    })
-    setDoneMsg(`Purge complete. ${sel.length} emails were removed from ${totalInboxes} mailboxes`)
-    setDialog(isPartial ? 'partial' : 'done')
+    if (out === 'unavailable') return setDialog('unavailable')
+    if (out === 'error') return
+    setDialog(out === 'partial' ? 'partial' : 'done')
+  }
+
+  // UC18 9A1 "Try Again": retry only the emails that failed.
+  const retry = async () => {
+    setBusy(true)
+    const res = await simulate('purge')
+    if (res !== 'ok') {
+      setBusy(false)
+      return setRetryFailed(true)
+    }
+    try {
+      const out = await api.purge.purgeEmails({ ids: failedIds, criteria: purgeCriteriaLabel(c), reason })
+      setFailedIds([])
+      setDoneMsg(`Purge complete. ${out.emails} emails were removed from ${out.inboxes} mailboxes`)
+      setDialog('done')
+    } catch {
+      setRetryFailed(true)
+    } finally {
+      setBusy(false)
+    }
   }
 
   const cStatus = !cTouched ? 'neutral' : cErr ? 'error' : 'ok'
@@ -183,6 +205,7 @@ export default function PurgePage() {
         }
       />
       <MessageDialog open={dialog === 'none'} onClose={() => setDialog(null)} title="No results" message="No matching emails were found" />
+      <MessageDialog open={!!error} onClose={() => { setError(null); search() }} tone="error" title="Purge unsuccessful" message={error ?? ''} okLabel="Ok" />
       <MessageDialog open={dialog === 'unavailable'} onClose={() => setDialog(null)} tone="error" title="Purge unsuccessful" message="Purge unsuccessful. The service is currently unavailable. Please try again later." okLabel="Ok" />
       <MessageDialog open={dialog === 'done'} onClose={() => { toast(doneMsg); nav('/security') }} tone="success" title="Purge complete" message={doneMsg} />
       <Dialog
@@ -195,7 +218,7 @@ export default function PurgePage() {
             <Button variant="secondary" onClick={() => nav('/security')}>
               Close
             </Button>
-            <Button onClick={() => setRetryFailed(true)}>Try Again</Button>
+            <Button onClick={retry} loading={busy}>Try Again</Button>
           </>
         }
       >

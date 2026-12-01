@@ -1,7 +1,7 @@
 // Floating Demo Controls panel (CLAUDE.md Section 11). Toggle with the corner button or Ctrl+Shift+D.
 
 import { useEffect, useState } from 'react'
-import { FlaskConical, RotateCcw, X } from 'lucide-react'
+import { Database, FlaskConical, RotateCcw, X } from 'lucide-react'
 import { useDemo } from '../../store/DemoStore'
 import { ConfirmDialog } from '../ui/Dialog'
 
@@ -18,7 +18,7 @@ function Toggle({ label, checked, onChange, hint }: { label: string; checked: bo
 }
 
 export function DemoControls() {
-  const { flags, setFlags, resetDemo } = useDemo()
+  const { flags, setFlags, resetDemo, mode } = useDemo()
   const [open, setOpen] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   useEffect(() => {
@@ -46,6 +46,10 @@ export function DemoControls() {
             </button>
           </div>
           <p className="mb-2 text-xs text-slate-500">Force alternate courses during the demo. Ctrl+Shift+D toggles this panel.</p>
+          <p className="mb-2 flex items-center gap-2 text-xs" role="status">
+            <Database className="h-3.5 w-3.5" aria-hidden />
+            {mode === 'backend' ? <span className="font-medium text-slate-800">Data: local server (saved in the database)</span> : <span className="text-slate-600">Data: mock mode (in this browser only)</span>}
+          </p>
           <Toggle label="Slow service" hint={'Shows "taking longer than expected" dialogs'} checked={flags.slow} onChange={(v) => setFlags({ slow: v })} />
           <div className="mt-2 text-xs font-semibold uppercase text-slate-500">Service unavailable</div>
           <Toggle label="Scanning service" checked={u.scan} onChange={(v) => setFlags({ unavailable: { ...u, scan: v } })} />
@@ -58,7 +62,7 @@ export function DemoControls() {
           <Toggle label="Notification failure" hint="Next notifying action reports failure" checked={flags.notifyFailure} onChange={(v) => setFlags({ notifyFailure: v })} />
           <Toggle label="Partial purge failure" hint="UC18 9A1 / 13A2" checked={flags.purgePartial} onChange={(v) => setFlags({ purgePartial: v })} />
           <div className="mt-2 border-t pt-2">
-            <Toggle label="Keep data in this browser" hint="Saves the mock store to localStorage" checked={flags.persist} onChange={(v) => setFlags({ persist: v })} />
+            {mode === 'mock' && <Toggle label="Keep data in this browser" hint="Saves the mock store to localStorage" checked={flags.persist} onChange={(v) => setFlags({ persist: v })} />}
             <button onClick={() => setConfirmReset(true)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">
               <RotateCcw className="h-4 w-4" /> Reset demo data
             </button>
@@ -75,7 +79,7 @@ export function DemoControls() {
         message="Restore all seeded data? Anything created during this demo will be lost."
         onCancel={() => setConfirmReset(false)}
         onConfirm={() => {
-          resetDemo()
+          resetDemo().catch(() => undefined)
           setConfirmReset(false)
         }}
       />

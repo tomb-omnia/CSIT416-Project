@@ -19,3 +19,21 @@ export const caseId = () => `CASE-${rand(4)}`
 export const questionId = () => `Q-${rand(4)}`
 export const assignmentId = () => `ASG-${rand(5)}`
 export const uid = (prefix = 'id') => `${prefix}-${Math.random().toString(36).slice(2, 10)}`
+
+/**
+ * Next id in a sequence such as `PT-303` -> `PT-304`: the highest numeric suffix with this
+ * prefix plus one, padded to the same width. Collision free, unlike the random helpers above.
+ * Used by the local backend for every sequential id, and by mock mode where noted.
+ */
+export function nextSeqId(prefix: string, existing: Iterable<string>, width = 4, start = 1): string {
+  const re = new RegExp(`^${prefix}-(\\d+)$`)
+  let max = start - 1
+  let w = width
+  for (const id of existing) {
+    const m = re.exec(id)
+    if (!m) continue
+    w = Math.max(w, m[1].length)
+    max = Math.max(max, Number(m[1]))
+  }
+  return `${prefix}-${String(max + 1).padStart(w, '0')}`
+}

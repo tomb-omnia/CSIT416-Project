@@ -1,4 +1,5 @@
-// Shared types for the in-memory demo store. No backend exists; see CLAUDE.md Section 2.
+// Shared types for app state. Used by the in-memory mock store and, through type-only imports,
+// by the local backend in server/ (CLAUDE.md Section 3.1).
 
 export type Role = 'general' | 'trainer' | 'officer' | 'admin'
 export const ROLE_LABEL: Record<Role, string> = {

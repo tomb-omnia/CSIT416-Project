@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Clock } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Banner } from '../../components/ui/Banner'
@@ -12,8 +13,7 @@ import { Steps } from '../../components/ui/Wizard'
 import { PlainInput, TextField } from '../../components/ui/RequirementField'
 import { MessageDialog } from '../../components/ui/Dialog'
 import * as V from '../../lib/validators'
-import { assignmentId } from '../../lib/ids'
-import { fmtDate, nowIso, toDateInput } from '../../lib/dates'
+import { fmtDate, toDateInput } from '../../lib/dates'
 import type { ModuleKind } from '../../store/types'
 
 const COPY: Record<'remedial' | 'awareness', { title: string; uc: string; success: string }> = {
@@ -23,8 +23,8 @@ const COPY: Record<'remedial' | 'awareness', { title: string; uc: string; succes
 }
 
 export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind, 'remedial' | 'awareness'> }) {
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const [params] = useSearchParams()
   const copy = COPY[kind]
@@ -67,14 +67,15 @@ export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind,
       return setDialog('The assignment could not be saved. Please try again.')
     }
     const notified = (await simulate('notify')) === 'ok'
-    setBusy(false)
-    mutate((s) => {
-      for (const u of eligible)
-        s.assignments.push({ id: assignmentId(), moduleId, username: u, assignedAt: nowIso(), assignedBy: me.username, deadline: deadline ? new Date(`${deadline}T23:59:00`).toISOString() : null, status: 'Not Started', sectionsDone: 0, completedAt: null, score: null })
-      if (notified) pushNotification(s, eligible, `New ${kind === 'remedial' ? 'remedial' : 'security awareness'} training assigned: ${mod!.title}`, '/my-training')
-      pushAudit(s, me, kind === 'remedial' ? 'Remedial Training Assigned' : 'Awareness Training Assigned', mod!.title, { newValue: eligible.join(', ') })
-    })
-    setDone({ count: eligible.length, notified })
+    try {
+      // The data layer skips inactive and already-assigned users again, in case they changed meanwhile.
+      const { assigned } = await api.training.assign({ flow: kind, moduleId, usernames: eligible, deadline: deadline ? new Date(`${deadline}T23:59:00`).toISOString() : null, notify: notified })
+      setDone({ count: assigned.length, notified })
+    } catch {
+      setDialog('The assignment could not be saved. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (done)

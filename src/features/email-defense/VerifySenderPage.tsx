@@ -14,17 +14,17 @@ import { Card, PageHeader } from '../../components/ui/Card'
 import { Banner, Spinner } from '../../components/ui/Banner'
 import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { verifySender, type SenderVerdict } from '../../store/mockRules'
-import { uid } from '../../lib/ids'
-import { fmtDateTime, nowIso } from '../../lib/dates'
+import type { SenderVerdict } from '../../store/mockRules'
+import { isApiError, useApi } from '../../api'
+import { fmtDateTime } from '../../lib/dates'
 import { SlowDialog } from './ScanPages'
 import type { VerifyResult } from '../../store/types'
 
 const toneOf = (r: VerifyResult) => (r === 'No Known threats detected' ? 'green' : r === 'Unable to Verify' ? 'yellow' : 'red')
 
 export function VerifySenderPage() {
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const form = useForm({ email: '' })
   const err = V.verifyEmail(form.values.email)
@@ -50,10 +50,15 @@ export function VerifySenderPage() {
     if (!navigator.onLine) return setDialog('lost')
     if (out === 'unavailable') return setDialog('unavailable')
     const email = form.values.email.trim()
-    const r = verifySender(email, state.blocklist)
-    setResult({ ...r, email })
-    if ((await simulate('save')) !== 'ok') return setSaveFailed(true)
-    mutate((s) => s.verifications.unshift({ id: uid('V'), username: me.username, email, result: r.result, detail: r.detail, at: nowIso() }))
+    // Demo Controls save failure: the verdict is still shown but not stored (Verification History).
+    const saved = (await simulate('save')) === 'ok'
+    try {
+      const r = await api.verify.verifySender({ email, save: saved })
+      setResult({ ...r, email })
+      if (!saved) setSaveFailed(true)
+    } catch (ex) {
+      setDialog(isApiError(ex, 'NETWORK') ? 'lost' : 'unavailable')
+    }
   }
 
   const t = result ? toneOf(result.result) : null

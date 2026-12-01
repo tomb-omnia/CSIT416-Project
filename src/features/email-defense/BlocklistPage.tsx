@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus, Search, Trash2 } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { isApiError, useApi } from '../../api'
 import { PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { PlainInput, TextArea, TextField } from '../../components/ui/RequirementField'
@@ -11,12 +12,12 @@ import { ConfirmDialog, Dialog, MessageDialog } from '../../components/ui/Dialog
 import { DataTable } from '../../components/ui/DataTable'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
-import { fmtDate, nowIso } from '../../lib/dates'
+import { fmtDate } from '../../lib/dates'
 import { useForm } from '../../components/ui/useForm'
 
 export default function BlocklistPage() {
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const [params, setParams] = useSearchParams()
   const prefill = params.get('add')
   const [q, setQ] = useState('')
@@ -41,24 +42,31 @@ export default function BlocklistPage() {
     if (!form.submit(errors)) return
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setDialog('failed')
-    const domain = form.values.domain.trim().toLowerCase()
-    mutate((s) => {
-      s.blocklist.unshift({ domain, reason: form.values.reason.trim(), blockedAt: nowIso(), blockedBy: me.username })
-      pushAudit(s, me, 'Domain Blocked', domain, { newValue: form.values.reason.trim() })
-    })
-    closeAdd()
-    setDialog('saved')
+    if (r !== 'ok') {
+      setBusy(false)
+      return setDialog('failed')
+    }
+    try {
+      await api.email.blockDomain({ domain: form.values.domain, reason: form.values.reason })
+      closeAdd()
+      setDialog('saved')
+    } catch (e) {
+      // e.g. another officer added the same domain meanwhile: show the UC message.
+      if (isApiError(e, 'DUPLICATE') || isApiError(e, 'VALIDATION')) toast(e.message, 'error')
+      else setDialog('failed')
+    } finally {
+      setBusy(false)
+    }
   }
 
-  const doRemove = () => {
+  const doRemove = async () => {
     const d = remove!
-    mutate((s) => {
-      s.blocklist = s.blocklist.filter((b) => b.domain !== d)
-      pushAudit(s, me, 'Domain Unblocked', d, { oldValue: 'Blocked', newValue: 'Removed' })
-    })
     setRemove(null)
+    try {
+      await api.email.unblockDomain({ domain: d })
+    } catch (e) {
+      if (!isApiError(e, 'NOT_FOUND')) toast('Unable to save your changes. Please try again.', 'error')
+    }
   }
 
   return (

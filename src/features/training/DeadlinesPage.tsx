@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
-import { useDemo, useMe, pushAudit, pushNotification } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { Card, DetailList, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -15,8 +16,8 @@ import * as V from '../../lib/validators'
 import { fmtDate, isPastDeadline, toDateInput } from '../../lib/dates'
 
 export default function DeadlinesPage() {
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const form = useForm({ assignment: '', deadline: '' })
   const v = form.values
@@ -47,14 +48,14 @@ export default function DeadlinesPage() {
       return setFailed(true)
     }
     const notified = (await simulate('notify')) === 'ok'
+    try {
+      await api.training.updateDeadline({ assignmentId: a!.id, deadline: newIso!, notify: notified })
+    } catch {
+      setBusy(false)
+      setStage('form')
+      return setFailed(true)
+    }
     setBusy(false)
-    const title = state.modules.find((m) => m.id === a!.moduleId)?.title
-    mutate((s) => {
-      const x = s.assignments.find((y) => y.id === a!.id)
-      if (x) x.deadline = newIso
-      if (notified) pushNotification(s, a!.username, `The deadline for "${title}" is now ${fmtDate(newIso)}.`, '/my-training')
-      pushAudit(s, me, 'Deadline Changed', `${a!.username}: ${title}`, { oldValue: fmtDate(a!.deadline), newValue: fmtDate(newIso) })
-    })
     setNotifyFailed(!notified)
     setStage('done')
   }

@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDown, ArrowUp, CheckCircle2, Plus, Trash2 } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { FieldGroup, SelectField, TextArea, TextField } from '../../components/ui/RequirementField'
@@ -11,13 +12,11 @@ import { MessageDialog, ValidationSummaryDialog } from '../../components/ui/Dial
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
-import { moduleId } from '../../lib/ids'
-import { nowIso } from '../../lib/dates'
 import type { ModuleKind, ModuleSection } from '../../store/types'
 
 export default function CreateModulePage() {
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { state, simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const form = useForm({ title: '', description: '', kind: 'general' as ModuleKind, estMinutes: '15', certifiable: true, sections: [] as ModuleSection[] })
   const v = form.values
@@ -39,14 +38,18 @@ export default function CreateModulePage() {
     if (!form.submit(errors, { title: 'Module title', description: 'Description', sections: 'Training content' })) return
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setFailed(true)
-    const id = moduleId()
-    mutate((s) => {
-      s.modules.push({ id, title: v.title.trim(), description: v.description.trim(), kind: v.kind, estMinutes: Number(v.estMinutes) || 15, sections: v.sections, certifiable: v.certifiable, available: true, createdBy: me.username, createdAt: nowIso() })
-      pushAudit(s, me, 'Module Created', id, { newValue: v.title.trim() })
-    })
-    setCreated(id)
+    if (r !== 'ok') {
+      setBusy(false)
+      return setFailed(true)
+    }
+    try {
+      const { id } = await api.training.createModule({ title: v.title, description: v.description, kind: v.kind, estMinutes: Number(v.estMinutes) || 15, certifiable: v.certifiable, sections: v.sections })
+      setCreated(id)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (created)

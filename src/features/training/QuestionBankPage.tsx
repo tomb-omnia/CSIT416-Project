@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { CheckCircle2, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useDemo, useMe, pushAudit } from '../../store/DemoStore'
+import { useDemo } from '../../store/DemoStore'
+import { useApi } from '../../api'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
@@ -10,14 +11,13 @@ import { FieldGroup, PlainInput, TextArea, TextField } from '../../components/ui
 import { ConfirmDialog, MessageDialog, ValidationSummaryDialog } from '../../components/ui/Dialog'
 import { useForm } from '../../components/ui/useForm'
 import * as V from '../../lib/validators'
-import { questionId } from '../../lib/ids'
 import type { Question } from '../../store/types'
 
 const blank = { text: '', topic: '', choices: ['', ''], correct: null as number | null }
 
 export default function QuestionBankPage() {
-  const { state, mutate, simulate } = useDemo()
-  const me = useMe()
+  const { state, simulate, toast } = useDemo()
+  const api = useApi()
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [saved, setSaved] = useState(false)
   const [del, setDel] = useState<Question | null>(null)
@@ -35,15 +35,12 @@ export default function QuestionBankPage() {
   const save = async () => {
     if (!form.submit(errors, { text: 'Question', choices: 'Answer choices', correct: 'Correct answer' })) return
     if ((await simulate('save')) !== 'ok') return setFailed(true)
-    const id = editing === 'new' ? questionId() : editing!
-    mutate((s) => {
-      const data = { id, text: v.text.trim(), topic: v.topic.trim() || 'General', choices: v.choices.map((c) => c.trim()), correct: v.correct! }
-      const i = s.questions.findIndex((x) => x.id === id)
-      if (i >= 0) s.questions[i] = data
-      else s.questions.push(data)
-      pushAudit(s, me, editing === 'new' ? 'Question Added' : 'Question Edited', id)
-    })
-    setSaved(true)
+    try {
+      await api.training.saveQuestion({ id: editing === 'new' ? undefined : editing!, text: v.text, topic: v.topic, choices: v.choices, correct: v.correct! })
+      setSaved(true)
+    } catch {
+      setFailed(true)
+    }
   }
   const rows = state.questions.filter((x) => !q || x.text.toLowerCase().includes(q.toLowerCase()) || x.topic.toLowerCase().includes(q.toLowerCase()))
 
@@ -120,12 +117,8 @@ export default function QuestionBankPage() {
         onCancel={() => setDel(null)}
         onConfirm={() => {
           const id = del!.id
-          mutate((s) => {
-            s.questions = s.questions.filter((x) => x.id !== id)
-            s.modules.forEach((m) => m.sections.forEach((sec) => (sec.questionIds = sec.questionIds.filter((x) => x !== id))))
-            pushAudit(s, me, 'Question Deleted', id)
-          })
           setDel(null)
+          api.training.deleteQuestion({ id }).catch(() => toast('Unable to delete the question. Please try again.', 'error'))
         }}
       />
       <MessageDialog open={failed} onClose={() => setFailed(false)} tone="error" title="Save Failed. Please Try Again" />

@@ -11,59 +11,17 @@ import { Steps } from '../../components/ui/Wizard'
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
 import { DataTable } from '../../components/ui/DataTable'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { uid } from '../../lib/ids'
-import { fmtDateTime, nowIso } from '../../lib/dates'
+import { fmtDateTime } from '../../lib/dates'
+import { ALL, GROUPS, levelOf, missingCheckupAnswers } from '../../lib/checkup'
+import { useApi } from '../../api'
 
-interface Q {
-  id: string
-  text: string
-  choices: { label: string; points: number }[]
-  rec: string
-}
-const FREQ = [
-  { label: 'Always', points: 3 },
-  { label: 'Usually', points: 2 },
-  { label: 'Rarely', points: 1 },
-  { label: 'Never', points: 0 },
-]
-const GROUPS: { title: string; questions: Q[] }[] = [
-  {
-    title: 'Password security',
-    questions: [
-      { id: 'unique', text: 'Do you use unique passwords for different accounts?', choices: FREQ, rec: 'Use a unique password for every account so one leak cannot unlock the others.' },
-      { id: 'manager', text: 'Do you use a password manager?', choices: [{ label: 'Yes, for all accounts', points: 3 }, { label: 'For some accounts', points: 2 }, { label: 'No, but I plan to', points: 1 }, { label: 'No', points: 0 }], rec: 'Start using a password manager to create and store strong passwords.' },
-    ],
-  },
-  {
-    title: 'Account protection',
-    questions: [
-      { id: 'mfa', text: 'Do you enable multi-factor authentication (MFA) where it is offered?', choices: FREQ, rec: 'Enable multi-factor authentication on all accounts that support it.' },
-      { id: 'review', text: 'Do you regularly review your account security settings?', choices: [{ label: 'Monthly', points: 3 }, { label: 'A few times a year', points: 2 }, { label: 'Only after a problem', points: 1 }, { label: 'Never', points: 0 }], rec: 'Review your account security settings and recent sign-in activity regularly.' },
-    ],
-  },
-  {
-    title: 'Phishing awareness',
-    questions: [
-      { id: 'verify', text: 'Do you verify suspicious email addresses before responding?', choices: FREQ, rec: 'Take additional phishing awareness training and use Verify Email Sender on unfamiliar senders.' },
-      { id: 'links', text: 'Do you avoid opening unfamiliar links and attachments?', choices: FREQ, rec: 'Take additional phishing awareness training and scan unfamiliar links and attachments first.' },
-    ],
-  },
-  {
-    title: 'Device security',
-    questions: [
-      { id: 'updates', text: 'Do you regularly update your operating system and applications?', choices: [{ label: 'Automatic updates are on', points: 3 }, { label: 'Within a week', points: 2 }, { label: 'When I remember', points: 1 }, { label: 'Rarely or never', points: 0 }], rec: 'Install operating system and app updates promptly, ideally automatically.' },
-      { id: 'lock', text: 'Do you use screen locks and other security features on your devices?', choices: FREQ, rec: 'Turn on screen locks with a PIN or password on every device.' },
-    ],
-  },
-]
-const ALL = GROUPS.flatMap((g) => g.questions)
-const MAX = ALL.length * 3
+// Questions and scoring live in src/lib/checkup.ts (shared with the local backend).
+export { levelOf }
 
-export const levelOf = (score: number) => (score >= 80 ? { label: 'Good Security Practices', tone: 'green' as const } : score >= 50 ? { label: 'Moderate Security Risk', tone: 'yellow' as const } : { label: 'High Security Risk', tone: 'red' as const })
 
 export function CheckupPage() {
-  const { mutate, simulate } = useDemo()
-  const me = useMe()
+  const { simulate } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const [stage, setStage] = useState<'intro' | number | 'review' | 'result'>('intro')
   const [answers, setAnswers] = useState<Record<string, number>>({})
@@ -81,19 +39,24 @@ export function CheckupPage() {
   }
 
   const submit = async () => {
-    const miss = ALL.filter((q) => answers[q.id] === undefined).map((q) => q.id)
+    const miss = missingCheckupAnswers(answers)
     setMissing(miss)
     if (miss.length) return
-    const pts = ALL.reduce((sum, q) => sum + q.choices[answers[q.id]].points, 0)
-    const score = Math.round((pts / MAX) * 100)
-    const recs = Array.from(new Set(ALL.filter((q) => q.choices[answers[q.id]].points <= 1).map((q) => q.rec)))
     setBusy(true)
     const r = await simulate('save')
-    setBusy(false)
-    if (r !== 'ok') return setError('Unable to Save Checkup Results. Please Try Again.')
-    mutate((s) => s.checkups.unshift({ id: uid('CHK'), username: me.username, at: nowIso(), score, answers, recommendations: recs }))
-    setResult({ score, recs })
-    setStage('result')
+    if (r !== 'ok') {
+      setBusy(false)
+      return setError('Unable to Save Checkup Results. Please Try Again.')
+    }
+    try {
+      const saved = await api.checkup.submit({ answers })
+      setResult({ score: saved.score, recs: saved.recommendations })
+      setStage('result')
+    } catch {
+      setError('Unable to Save Checkup Results. Please Try Again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const header = <PageHeader title="Personal Security Checkup" uc="UC32" actions={<LinkButton to="/checkup/history" variant="secondary"><History className="h-4 w-4" /> Checkup History</LinkButton>} />
