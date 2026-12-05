@@ -16,10 +16,10 @@ import * as V from '../../lib/validators'
 import { fmtDate, toDateInput } from '../../lib/dates'
 import type { ModuleKind } from '../../store/types'
 
-const COPY: Record<'remedial' | 'awareness', { title: string; uc: string; success: string }> = {
-  remedial: { title: 'Assign Remedial Training', uc: 'UC22', success: 'Remedial Training Successfully Assigned.' },
+const COPY: Record<'remedial' | 'awareness', { title: string; success: string }> = {
+  remedial: { title: 'Assign Remedial Training', success: 'Remedial Training Successfully Assigned.' },
   // ASSUMPTION: UC23 gives no success text; mirror UC22.
-  awareness: { title: 'Assign Security Awareness Training', uc: 'UC23', success: 'Security Awareness Training Successfully Assigned.' },
+  awareness: { title: 'Assign Security Awareness Training', success: 'Security Awareness Training Successfully Assigned.' },
 }
 
 export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind, 'remedial' | 'awareness'> }) {
@@ -81,7 +81,7 @@ export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind,
   if (done)
     return (
       <>
-        <PageHeader title={copy.title} uc={copy.uc} />
+        <PageHeader title={copy.title} />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -98,7 +98,7 @@ export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind,
   const shown = general.filter((u) => !q || u.name.toLowerCase().includes(q.toLowerCase()) || u.username.includes(q.toLowerCase()))
   return (
     <>
-      <PageHeader title={copy.title} uc={copy.uc} back={{ to: '/training/manage', label: 'Training Management' }} />
+      <PageHeader title={copy.title} back={{ to: '/training/manage', label: 'Training Management' }} />
       <Steps steps={['Users', 'Module', 'Deadline', 'Review']} current={step} />
       {err && <Banner tone="error" className="mb-4" title={err} />}
       {step === 0 && (

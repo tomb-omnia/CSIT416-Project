@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, MessageSquare, PhoneCall } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
+import { HOME } from '../../components/layout/nav'
 import { isApiError, useApi } from '../../api'
 import { incidentDupKey } from '../../lib/dedupe'
 import * as V from '../../lib/validators'
@@ -64,7 +65,7 @@ export default function ReportPhoneTextPage() {
   if (done)
     return (
       <>
-        <PageHeader title="Report Phone/Text Phishing Incident" uc="UC29" />
+        <PageHeader title="Report Phone/Text Phishing Incident" />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -73,7 +74,7 @@ export default function ReportPhoneTextPage() {
               <StatusBadge status="Pending Review" />
             </div>
             <div className="mt-6 flex gap-3">
-              <Button onClick={() => nav('/home')}>Done</Button>
+              <Button onClick={() => nav(HOME[me.role])}>Done</Button>
               <LinkButton to="/my-reports" variant="secondary">
                 View My Reports
               </LinkButton>
@@ -99,7 +100,7 @@ export default function ReportPhoneTextPage() {
 
   return (
     <>
-      <PageHeader title="Report Phone/Text Phishing Incident" uc="UC29" subtitle="Report a suspicious call or text message to the Cybersecurity team." />
+      <PageHeader title="Report Phone/Text Phishing Incident" subtitle="Report a suspicious call or text message to the Cybersecurity team." />
       <Card>
         <form onSubmit={submit} noValidate className="max-w-2xl">
           <FieldGroup name="type" label="Incident type" status={form.status('type', errors.type)} base={REQ.incidentType} error={errors.type}>

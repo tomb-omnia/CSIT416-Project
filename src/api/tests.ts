@@ -32,7 +32,7 @@ export const tests = {
           sendAt: a.mode === 'now' ? at : new Date(a.sendAt!).toISOString(), createdBy: me.username, createdAt: at,
           results: status === 'Sent' ? recipients.map((u) => ({ username: u, received: true, opened: false, clicked: false, reported: false })) : [], summaries: [],
         })
-        pushAudit(d, me, 'Phishing Test Created', name, { newValue: `${status}, ${recipients.length} recipients` })
+        pushAudit(d, me, 'Phishing Test Created', name, { newValue: `${status}, ${recipients.length} recipient(s)` })
       })
       return { id, status, recipients: recipients.length }
     },

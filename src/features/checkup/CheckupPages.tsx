@@ -59,7 +59,7 @@ export function CheckupPage() {
     }
   }
 
-  const header = <PageHeader title="Personal Security Checkup" uc="UC32" actions={<LinkButton to="/checkup/history" variant="secondary"><History className="h-4 w-4" /> Checkup History</LinkButton>} />
+  const header = <PageHeader title="Personal Security Checkup" actions={<LinkButton to="/checkup/history" variant="secondary"><History className="h-4 w-4" /> Checkup History</LinkButton>} />
 
   if (stage === 'intro')
     return (
@@ -234,7 +234,7 @@ export function CheckupHistoryPage() {
   const rows = state.checkups.filter((c) => c.username === me.username)
   return (
     <>
-      <PageHeader title="Security Checkup History" uc="UC32" back={{ to: '/checkup', label: 'Personal Security Checkup' }} />
+      <PageHeader title="Security Checkup History" back={{ to: '/checkup', label: 'Personal Security Checkup' }} />
       <DataTable
         rows={rows}
         rowKey={(r) => r.id}

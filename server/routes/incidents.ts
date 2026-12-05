@@ -8,7 +8,7 @@ import { incidentDupKey } from '../../src/lib/dedupe'
 import { nowIso } from '../../src/lib/dates'
 import * as V from '../../src/lib/validators'
 import type { IncidentReport } from '../../src/store/types'
-import { requireRole, type AppEnv } from '../auth'
+import { requireRole, requireUser, type AppEnv } from '../auth'
 import { tx, type DB } from '../db'
 import { badRequest, conflict, duplicate, notFound } from '../lib/errors'
 import { newReportId, notify, usernamesWithRole, writeAudit } from '../lib/effects'
@@ -23,7 +23,7 @@ export function incidentsRoutes(db: DB) {
 
   // UC29: duplicate key (reporter, type, number, minute, description) is UNIQUE in the database.
   r.post('/', async (c) => {
-    const me = requireRole(c.var.viewer, 'general')
+    const me = requireUser(c.var.viewer)
     const a = await body<SubmitIncidentArgs>(c)
     const err = incidentError(a)
     if (err) throw badRequest(err[1], err[0])

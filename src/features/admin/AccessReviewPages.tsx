@@ -50,7 +50,7 @@ export function AccessReviewListPage() {
   const filtering = !!(qt || role || status || login)
   return (
     <>
-      <PageHeader title="Conduct Access Review" uc="UC34" subtitle="Check that every account has the right level of access." />
+      <PageHeader title="Conduct Access Review" subtitle="Check that every account has the right level of access." />
       <div className="mb-4 grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div>
           <label htmlFor="ar-q" className="mb-1 block text-xs font-medium text-slate-600">Search by username or email</label>
@@ -169,7 +169,7 @@ export function AccessReviewDetailPage() {
   if (done)
     return (
       <>
-        <PageHeader title={`Access Review: ${u.username}`} uc="UC34" back={back} />
+        <PageHeader title={`Access Review: ${u.username}`} back={back} />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -182,7 +182,7 @@ export function AccessReviewDetailPage() {
 
   return (
     <>
-      <PageHeader title={`Access Review: ${u.username}`} uc="UC34" back={back} actions={<StatusBadge status={u.accessReview} />} />
+      <PageHeader title={`Access Review: ${u.username}`} back={back} actions={<StatusBadge status={u.accessReview} />} />
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <Card title="Account">

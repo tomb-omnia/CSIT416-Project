@@ -40,7 +40,6 @@ test('UC29 validation and role checks', async () => {
   assert.equal((await post('/api/incidents', AS.general, { ...incident, occurredAt: future })).json.error?.field, 'occurredAt')
   assert.equal((await post('/api/incidents', AS.general, { ...incident, description: 'short' })).json.error?.field, 'description')
   assert.equal((await post('/api/incidents', AS.general, { ...incident, incidentType: 'Email' })).json.error?.field, 'incidentType')
-  assert.equal((await post('/api/incidents', AS.officer, incident)).status, 403)
 })
 
 test('UC30 begin review claims the incident; a second officer gets the 7A1 conflict', async () => {

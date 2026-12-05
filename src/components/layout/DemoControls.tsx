@@ -60,7 +60,7 @@ export function DemoControls() {
           <div className="mt-2 text-xs font-semibold uppercase text-slate-500">One-shot failures</div>
           <Toggle label="Save failure" hint="Next save shows the could-not-be-saved dialog" checked={flags.saveFailure} onChange={(v) => setFlags({ saveFailure: v })} />
           <Toggle label="Notification failure" hint="Next notifying action reports failure" checked={flags.notifyFailure} onChange={(v) => setFlags({ notifyFailure: v })} />
-          <Toggle label="Partial purge failure" hint="UC18 9A1 / 13A2" checked={flags.purgePartial} onChange={(v) => setFlags({ purgePartial: v })} />
+          <Toggle label="Partial purge failure" checked={flags.purgePartial} onChange={(v) => setFlags({ purgePartial: v })} />
           <div className="mt-2 border-t pt-2">
             {mode === 'mock' && <Toggle label="Keep data in this browser" hint="Saves the mock store to localStorage" checked={flags.persist} onChange={(v) => setFlags({ persist: v })} />}
             <button onClick={() => setConfirmReset(true)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">

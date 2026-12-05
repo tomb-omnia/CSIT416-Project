@@ -64,7 +64,7 @@ export default function AssignTrainingPage() {
   if (stage === 'done')
     return (
       <>
-        <PageHeader title="Assign Training" uc="UC9" />
+        <PageHeader title="Assign Training" />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -78,7 +78,7 @@ export default function AssignTrainingPage() {
   if (stage === 'confirm')
     return (
       <>
-        <PageHeader title="Confirm assignment" uc="UC9" />
+        <PageHeader title="Confirm assignment" />
         <Card>
           <DetailList items={[['Module', mod?.title], ['Users', v.users.map((u) => state.users.find((x) => x.username === u)?.name ?? u).join(', ')], ['Deadline', fmtDate(new Date(`${v.deadline}T23:59:00`).toISOString())]]} />
           <div className="mt-6 flex gap-3">
@@ -93,7 +93,7 @@ export default function AssignTrainingPage() {
   const shown = users.filter((u) => !q || u.name.toLowerCase().includes(q.toLowerCase()) || u.username.includes(q.toLowerCase()))
   return (
     <>
-      <PageHeader title="Assign Training" uc="UC9" back={{ to: '/training/manage', label: 'Training Management' }} />
+      <PageHeader title="Assign Training" back={{ to: '/training/manage', label: 'Training Management' }} />
       <Card>
         <div className="max-w-3xl">
           <SelectField name="moduleId" label="Training module" value={v.moduleId} onChange={(e) => form.set('moduleId', e.target.value)} status={form.status('moduleId', errors.moduleId)} base="Select a training module" error={errors.moduleId}>

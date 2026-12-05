@@ -1,8 +1,8 @@
-// AppShell: TopBar (logo, RoleSwitcher, NotificationBell, user menu) + role-filtered Sidebar.
+// AppShell: TopBar (logo, NotificationBell, account menu with role switching) + role-filtered Sidebar.
 
-import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Bell, LogOut, Menu, ShieldCheck, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Bell, Check, ChevronDown, LogOut, Menu, ShieldCheck, X } from 'lucide-react'
 import { useDemo } from '../../store/DemoStore'
 import { useApi } from '../../api'
 import { ROLE_LABEL, type Role } from '../../store/types'
@@ -10,6 +10,8 @@ import { HOME, NAV } from './nav'
 import { fmtDateTime } from '../../lib/dates'
 import { DemoControls } from './DemoControls'
 import { Toasts } from '../ui/Banner'
+import { ErrorBoundary } from '../ui/ErrorBoundary'
+import { useDismiss } from '../ui/useDismiss'
 
 export function Logo({ to = '/' }: { to?: string }) {
   return (
@@ -22,29 +24,67 @@ export function Logo({ to = '/' }: { to?: string }) {
   )
 }
 
-function RoleSwitcher() {
-  const { me, switchRole } = useDemo()
+/** Account button in the top bar. Role switching and Log out live inside the menu. */
+function AccountMenu() {
+  const { me, switchRole, logout, toast } = useDemo()
   const nav = useNavigate()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  useDismiss(ref, close)
   if (!me) return null
+  const initials = me.name
+    .split(' ')
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+  const choose = (r: Role) => {
+    setOpen(false)
+    if (r === me.role) return
+    switchRole(r)
+      .then(() => nav(HOME[r]))
+      .catch(() => toast('Unable to switch view. Please try again.', 'error'))
+  }
+  const item = 'flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-slate-50'
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <span className="hidden text-slate-500 md:inline">Viewing as</span>
-      <select
-        aria-label="Switch demo role"
-        value={me.role}
-        onChange={(e) => {
-          const r = e.target.value as Role
-          switchRole(r).then(() => nav(HOME[r]))
-        }}
-        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-medium"
-      >
-        {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-          <option key={r} value={r}>
-            {ROLE_LABEL[r]}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 rounded-md p-1 hover:bg-slate-100" aria-label={`Account menu for ${me.name}`} aria-expanded={open}>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-100 text-xs font-semibold text-accent-800" aria-hidden>
+          {initials}
+        </span>
+        <span className="hidden text-sm font-medium md:inline">{me.name}</span>
+        <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden />
+      </button>
+      {open && (
+        <div className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl">
+          <div className="border-b border-slate-200 px-4 py-3">
+            <div className="text-sm font-semibold">{me.name}</div>
+            <div className="text-xs text-slate-500">
+              {me.username} · {ROLE_LABEL[me.role]}
+            </div>
+          </div>
+          <div className="border-b border-slate-200 py-1">
+            <div className="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Switch view</div>
+            {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
+              <button key={r} onClick={() => choose(r)} className={item} aria-current={r === me.role ? 'true' : undefined}>
+                <Check className={`h-4 w-4 text-accent-700 ${r === me.role ? '' : 'invisible'}`} aria-hidden />
+                {ROLE_LABEL[r]}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => {
+              logout()
+              nav('/login')
+            }}
+            className={`${item} text-slate-700`}
+          >
+            <LogOut className="h-4 w-4" aria-hidden /> Log out
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -54,11 +94,8 @@ function NotificationBell() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const nav = useNavigate()
-  useEffect(() => {
-    const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false)
-    document.addEventListener('mousedown', h)
-    return () => document.removeEventListener('mousedown', h)
-  }, [])
+  const close = useCallback(() => setOpen(false), [])
+  useDismiss(ref, close)
   if (!me) return null
   const mine = state.notifications.filter((n) => n.to === me.username)
   const unread = mine.filter((n) => !n.read).length
@@ -132,9 +169,12 @@ function Sidebar({ role, onNavigate }: { role: Role; onNavigate?: () => void }) 
 }
 
 export function AppShell() {
-  const { me, logout } = useDemo()
-  const nav = useNavigate()
+  const { me } = useDemo()
+  const { pathname } = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
   if (!me) return null
   return (
     <div className="min-h-screen">
@@ -143,25 +183,9 @@ export function AppShell() {
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
         <Logo to={HOME[me.role]} />
-        <span className="hidden rounded bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-900 sm:inline">Prototype, simulated data</span>
         <div className="ml-auto flex items-center gap-2">
-          <RoleSwitcher />
           <NotificationBell />
-          <div className="hidden text-right text-sm leading-tight md:block">
-            <div className="font-medium">{me.name}</div>
-            <div className="text-xs text-slate-500">
-              {me.username} · {ROLE_LABEL[me.role]}
-            </div>
-          </div>
-          <button
-            onClick={() => {
-              logout()
-              nav('/login')
-            }}
-            className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
-          >
-            <LogOut className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Log out</span>
-          </button>
+          <AccountMenu />
         </div>
       </header>
       <div className="flex">
@@ -170,7 +194,10 @@ export function AppShell() {
         </aside>
         <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">
           <div className="mx-auto max-w-6xl">
-            <Outlet />
+            {/* Keyed by path so moving to another page clears a failed one without losing app data. */}
+            <ErrorBoundary key={pathname}>
+              <Outlet />
+            </ErrorBoundary>
           </div>
         </main>
       </div>

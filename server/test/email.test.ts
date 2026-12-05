@@ -32,8 +32,6 @@ test('UC15 validation and role checks', async () => {
   const bad = await post('/api/email/reports', AS.general, { sender: 'not-an-email', subject: 'Hello', content })
   assert.equal(bad.status, 400)
   assert.equal(bad.json.error?.field, 'sender')
-  const officer = await post('/api/email/reports', AS.officer, { sender: 'a@b.com', subject: 'Hello', content })
-  assert.equal(officer.status, 403)
   const anon = await post('/api/email/reports', null, { sender: 'a@b.com', subject: 'Hello', content })
   assert.equal(anon.status, 401)
 })

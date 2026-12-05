@@ -106,7 +106,7 @@ export function AuditLogPage() {
     a.click()
     URL.revokeObjectURL(url)
     api.admin.recordAuditExport({ fileName: `audit_log_${start}_${end}.csv`, count: rows.length }).catch(() => undefined)
-    toast(`Exported ${rows.length} entries.`)
+    toast(`Exported ${rows.length} record(s).`)
   }
   const flag = async (e: AuditEntry) => {
     try {
@@ -122,7 +122,6 @@ export function AuditLogPage() {
     <>
       <PageHeader
         title="Audit Log"
-        uc="UC5"
         subtitle="Read-only log of administrative and security events."
         actions={
           <>
@@ -160,7 +159,7 @@ export function AuditLogPage() {
           {applied && <Button variant="ghost" onClick={() => { setApplied(null); setF({ start: '', end: '', type: '', username: '' }); setTouched(false) }}>Clear</Button>}
         </div>
       </form>
-      <p className="mb-2 text-sm text-slate-600">{applied ? `Showing ${rows.length} records.` : `Showing the ${rows.length} most recent entries.`}</p>
+      <p className="mb-2 text-sm text-slate-600">{applied ? `Showing ${rows.length} record(s).` : `Showing the ${rows.length} most recent record(s).`}</p>
       <AuditTable rows={rows} empty={empty} onFlag={flag} />
     </>
   )
@@ -170,7 +169,7 @@ export function FlaggedAuditPage() {
   const { state } = useDemo()
   return (
     <>
-      <PageHeader title="Flagged Audit Entries" uc="UC5" back={{ to: '/admin/audit', label: 'Audit Log' }} subtitle="Audit records flagged for follow-up." />
+      <PageHeader title="Flagged Audit Entries" back={{ to: '/admin/audit', label: 'Audit Log' }} subtitle="Audit records flagged for follow-up." />
       <AuditTable rows={state.audit.filter((e) => e.flagged)} empty="No audit entries have been flagged." />
     </>
   )

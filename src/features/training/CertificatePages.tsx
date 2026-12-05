@@ -56,7 +56,7 @@ export function GenerateCertificatePage() {
   const [error, setError] = useState<string | null>(null)
 
   const back = { to: '/my-training', label: 'My Training' }
-  if (!m || !a) return (<><PageHeader title="Generate Certificate" uc="UC33" back={back} /><Banner tone="error" title="Unauthorized Certificate Request. Training Record Does Not Match Your Account." /></>)
+  if (!m || !a) return (<><PageHeader title="Generate Certificate" back={back} /><Banner tone="error" title="Unauthorized Certificate Request. Training Record Does Not Match Your Account." /></>)
 
   const generate = async () => {
     setBusy(true)
@@ -121,7 +121,7 @@ export function GenerateCertificatePage() {
   }
   return (
     <>
-      <PageHeader title={`Certificate: ${m.title}`} uc="UC33" back={back} />
+      <PageHeader title={`Certificate: ${m.title}`} back={back} />
       {body}
       <MessageDialog open={!!error} onClose={() => setError(null)} tone="error" title={error ?? ''} okLabel="Retry" />
     </>
@@ -134,7 +134,7 @@ export function MyCertificatesPage() {
   const mine = state.certificates.filter((c) => c.username === me.username)
   return (
     <>
-      <PageHeader title="My Certificates" uc="UC33" subtitle="Certificates issued for completed training." />
+      <PageHeader title="My Certificates" subtitle="Certificates issued for completed training." />
       {mine.length === 0 ? (
         <EmptyState>
           No certificates yet. Complete a module in <Link to="/my-training" className="text-accent-700 underline">My Training</Link> to generate one.
@@ -176,7 +176,7 @@ export function CertificatePrintPage() {
         </Button>
       </div>
       {c && u && m ? <CertificateCard name={u.name} module={m.title} completed={c.completionDate} issued={c.issueDate} id={c.id} /> : <Banner tone="error" title="Certificate Download Failed. Please Try Again." />}
-      <p className="no-print mt-4 text-center text-xs text-slate-500">Prototype: PDF generation is simulated with the browser's print dialog.</p>
+      <p className="no-print mt-4 text-center text-xs text-slate-500">Use your browser's print dialog and choose Save as PDF.</p>
     </div>
   )
 }

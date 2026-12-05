@@ -114,7 +114,7 @@ src/
     mockRules.ts             # deterministic scan / verify / score rules
   components/
     ui/                      # shared primitives (see Section 5)
-    layout/                  # AppShell, Sidebar, TopBar, RoleSwitcher, NotificationBell
+    layout/                  # AppShell, Sidebar, TopBar, AccountMenu, NotificationBell
   features/
     auth/                    # UC1, UC2, login
     admin/                   # UC3, UC4, UC5, UC34, UC35
@@ -177,6 +177,8 @@ When the actor submits with unmet requirements:
 - Use the **exact** message strings from the use case document for requirement messages, errors, dialogs, and confirmations. Do not paraphrase them.
 - Keep placeholder copy short and plain.
 - Do not use em dashes in UI copy.
+- Counts that can be 1 use "(s)" wording, e.g. "1 email(s) were removed from 4 mailbox(es)", even where the document string is plural.
+- The app is presented as a finished product: no "Prototype" labels, use case numbers, alternate-course codes, or on-screen demo tips. Page headers have no UC badge. Exceptions: the Demo sign-in row, the Demo Controls panel, and the one About page note (Section 12). Feature names such as "Inbox Analysis Simulation" and "simulated phishing test" stay. Presenter hints go in `docs/demo-notes.md`.
 
 ## 6. Actors, roles, and navigation
 
@@ -192,9 +194,9 @@ Five actors from Section 2 of the document:
 
 Login page (no UC, but needed): username + password fields, "Register", and "Forgot Username or Password/Reset Password?" links, plus a clearly labeled **Demo sign-in** row with one button per role. Any username/password combination logs in as General User; demo buttons log in as the chosen role.
 
-A persistent **RoleSwitcher** in the top bar lets the presenter jump between roles without logging out. Sidebar items are filtered by role. Shared items (Knowledge Base, Notifications, Bulletins and Advisories) appear for every logged-in role.
+An **account menu** in the top bar (the user's initials and name) holds "Switch view", which lets the presenter jump between roles without logging out, and Log out. Sidebar items are filtered by role. Shared items (Knowledge Base, Notifications, Bulletins and Advisories) appear for every logged-in role.
 
-Every sidebar link and dashboard tile must go somewhere. If a destination is out of scope, show a page saying "Not part of the prototype" rather than a dead link.
+Every sidebar link and dashboard tile must go to a working page. Do not add links to destinations that do not exist.
 
 ## 7. Screen inventory by use case
 
@@ -427,6 +429,7 @@ Use these decisions so behavior is consistent. Flag them to the team; do not sil
 | UC20 reason length stated as both 50 to 150 and 50 to 100 | Use 50 to 150. |
 | UC2 references "UC1 checks 3a, 3b, 3c" | Apply all UC1 password and confirm-password rules. |
 | No Login use case exists | Build a mock login page (Section 6). |
+| UC15, UC17, UC29 name the General User as actor, but Knowledge Base articles (all roles) link to these flows | Every signed-in role can use Report Suspicious Email, Report Phone/Text Incident, My Reports, and Scan Attachment. Links inside articles must not lead to Access Denied. |
 | Constraint: organizational email integration required for UC15 to UC20 | Simulated with seed data; note this on the About page. |
 
 ## 10. Mock data (`src/store/seed.ts`)
@@ -437,7 +440,7 @@ Seed enough data that every list, filter, and alternate state has something to s
 - 5 training modules (2 remedial, 2 security awareness, 1 general), assignments in every status, 1 completed module without a certificate, 1 with a certificate already issued.
 - 12 question bank items.
 - 8 to 10 inbox simulation emails.
-- 6 reported emails (Pending Review), 4 phone/text incidents, 1 open investigation.
+- 7 reported emails (Pending Review), 4 phone/text incidents, 1 open investigation. The oldest pending email comes from an unblocked domain and has a mailbox entry, so classify, block, and purge can be shown on it.
 - 5 blocklisted domains.
 - 3 phishing tests (Sent with results, Scheduled, Draft) with per-user outcomes.
 - 1 active bulletin, 1 expired bulletin, 2 advisories of different severity.
@@ -463,7 +466,7 @@ Keep these as flags in `DemoStore`; feature code reads them in one helper (`simu
 - Reserve GREEN, RED, and YELLOW for their meanings in Section 5.5; do not use them as decoration.
 - Desktop first (1280 px+), but layouts should not break at tablet width.
 - Accessible basics: labels on every input, visible focus rings, dialogs trap focus and close on Escape, color is never the only signal (pair RED/GREEN with an icon or text).
-- Include an About page with team credits and a one-line note that this is a non-functional prototype using simulated data.
+- Include an About page with team credits and one quiet line: "PhishGuard runs on sample data. No real email is sent or scanned."
 
 ## 13. Working agreements for Claude
 

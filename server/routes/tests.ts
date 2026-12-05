@@ -49,7 +49,7 @@ export function testsRoutes(db: DB) {
         results: status === 'Sent' ? recipients.map((u) => ({ username: u, received: true, opened: false, clicked: false, reported: false })) : [],
         summaries: [],
       })
-      writeAudit(db, me, 'Phishing Test Created', name, { newValue: `${status}, ${recipients.length} recipients` })
+      writeAudit(db, me, 'Phishing Test Created', name, { newValue: `${status}, ${recipients.length} recipient(s)` })
       return { id, status, recipients: recipients.length }
     })
     return c.json<CreateTestResult>(out)

@@ -65,7 +65,7 @@ export function KbPortalPage() {
 
   return (
     <>
-      <PageHeader title="Knowledge Base" uc="UC6" subtitle="Articles on phishing and staying secure." actions={canWrite && <LinkButton to="/kb/new" variant="secondary"><PenSquare className="h-4 w-4" /> Write Article</LinkButton>} />
+      <PageHeader title="Knowledge Base" subtitle="Articles on phishing and staying secure." actions={canWrite && <LinkButton to="/kb/new" variant="secondary"><PenSquare className="h-4 w-4" /> Write Article</LinkButton>} />
       <form
         role="search"
         className="mb-6 flex gap-2"

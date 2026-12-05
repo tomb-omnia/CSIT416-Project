@@ -1,6 +1,6 @@
 // UC3 Manage User Account
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Search, Trash2, UserCog, UserMinus, UserPlus } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
 import { isApiError, useApi } from '../../api'
@@ -30,6 +30,11 @@ export default function UsersPage() {
   const others = state.users.filter((u) => u.username !== me.username) // the actor's own account is not returned
   const rows = others.filter((u) => !applied || u.username.toLowerCase().includes(applied.toLowerCase()) || u.email.toLowerCase().includes(applied.toLowerCase()))
   const user = state.users.find((u) => u.username === sel)
+  // Below 1280px the details card sits under the table, so bring it into view on selection.
+  const details = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (sel) details.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [sel])
 
   const start = (a: Action) => {
     setAction(a)
@@ -69,7 +74,7 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHeader title="User Management" uc="UC3" subtitle="Find an account to change its role or status." />
+      <PageHeader title="User Management" subtitle="Find an account to change its role or status." />
       <form className="mb-4 flex max-w-xl gap-2" onSubmit={(e) => { e.preventDefault(); setApplied(q.trim()) }}>
         <div className="relative flex-1">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
@@ -93,6 +98,7 @@ export default function UsersPage() {
             { key: 'l', header: 'Last login', render: (u) => fmtDateTime(u.lastLogin), sort: (u) => u.lastLogin ?? '' },
           ]}
         />
+        <div ref={details} className="scroll-mt-20">
         <Card title="Account details">
           {!user ? (
             <p className="text-sm text-slate-500">Select an account to see details and actions.</p>
@@ -119,6 +125,7 @@ export default function UsersPage() {
             </>
           )}
         </Card>
+        </div>
       </div>
       {user && action && (
         <>

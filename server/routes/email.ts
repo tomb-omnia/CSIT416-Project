@@ -7,15 +7,16 @@ import { EMAIL_MESSAGES, type BlockDomainArgs, type ClassifyEmailArgs, type Open
 import type { Created } from '../../src/api/contracts/common'
 import * as V from '../../src/lib/validators'
 import { emailReportDupKey } from '../../src/lib/dedupe'
+import { mailboxEntryForReport } from '../../src/lib/purge'
 import { nowIso } from '../../src/lib/dates'
 import { emailReportScan } from '../../src/store/mockRules'
-import { requireRole, type AppEnv } from '../auth'
+import { requireRole, requireUser, type AppEnv } from '../auth'
 import { tx, type DB } from '../db'
 import { conflict, duplicate, notFound } from '../lib/errors'
 import { newReportId, notify, usernamesWithRole, writeAudit } from '../lib/effects'
 import { body, check } from '../lib/http'
 import { insertItem, loadItems } from '../tables/define'
-import { blocklistTable, reportsTable } from '../tables'
+import { blocklistTable, mailboxTable, reportsTable } from '../tables'
 
 /** Seeded UC19 3A1 alternate: the fictional officer who "already classified" the report. */
 const OTHER_OFFICER = 'sbello'
@@ -25,7 +26,7 @@ export function emailRoutes(db: DB) {
 
   // UC15: submit a report. Duplicate key is enforced by UNIQUE(kind, dedupe_key).
   r.post('/reports', async (c) => {
-    const me = requireRole(c.var.viewer, 'general')
+    const me = requireUser(c.var.viewer)
     const a = await body<SubmitEmailReportArgs>(c)
     check(V.senderEmail(a.sender ?? ''), 'sender')
     check(V.subjectLine(a.subject ?? ''), 'subject')
@@ -35,17 +36,21 @@ export function emailRoutes(db: DB) {
       if (db.prepare("SELECT 1 FROM reports WHERE kind = 'email' AND dedupe_key = ?").get(key)) throw duplicate(EMAIL_MESSAGES.duplicate)
       const id = newReportId(db)
       const blocklist = loadItems(db, blocklistTable)
+      const sender = a.sender.trim()
+      const submittedAt = nowIso()
       insertItem(db, reportsTable, {
         kind: 'email',
         id,
         reporter: me.username,
-        sender: a.sender.trim(),
+        sender,
         subject: a.subject,
         content: a.content,
-        submittedAt: nowIso(),
+        submittedAt,
         status: 'Pending Review',
         scan: emailReportScan(a.sender, a.content, blocklist),
       })
+      const mail = mailboxEntryForReport(loadItems(db, mailboxTable), { id, sender, subject: a.subject, submittedAt }, me.email)
+      if (mail) insertItem(db, mailboxTable, mail)
       if (a.notify !== false) notify(db, usernamesWithRole(db, 'officer'), `New reported email ${id} is pending review.`, '/security/reports')
       return id
     })

@@ -17,6 +17,22 @@ import { REQ } from '../../lib/validators'
 import { endOfDay, fmtDateTime, parseDateInput } from '../../lib/dates'
 import type { MailboxEmail } from '../../store/types'
 
+/** Unpurged mailbox emails matching every filled-in criterion. */
+function matchMailbox(mailbox: MailboxEmail[], c: { sender: string; domain: string; keyword: string; start: string; end: string }) {
+  const s = parseDateInput(c.start)
+  const e = parseDateInput(c.end)
+  return mailbox.filter((m) => {
+    if (m.purged) return false
+    if (c.sender && !m.sender.toLowerCase().includes(c.sender.trim().toLowerCase())) return false
+    if (c.domain && !m.sender.toLowerCase().endsWith('@' + c.domain.trim().toLowerCase().replace(/^@/, ''))) return false
+    if (c.keyword && !m.subject.toLowerCase().includes(c.keyword.trim().toLowerCase())) return false
+    const t = new Date(m.receivedAt)
+    if (s && t < s) return false
+    if (e && t > endOfDay(e)) return false
+    return true
+  })
+}
+
 export default function PurgePage() {
   const { state, simulate, toast } = useDemo()
   const api = useApi()
@@ -24,7 +40,8 @@ export default function PurgePage() {
   const [params] = useSearchParams()
   const [c, setC] = useState({ sender: params.get('sender') ?? '', domain: params.get('domain') ?? '', keyword: params.get('keyword') ?? '', start: '', end: '' })
   const [cTouched, setCTouched] = useState(false)
-  const [results, setResults] = useState<MailboxEmail[] | null>(null)
+  // Arriving from a report or case with criteria prefilled shows the matches right away.
+  const [results, setResults] = useState<MailboxEmail[] | null>(() => ((c.sender || c.domain || c.keyword) && !V.purgeCriteria(c) ? matchMailbox(state.mailbox, c) : null))
   const [selected, setSelected] = useState<string[]>([])
   const [reason, setReason] = useState('')
   const [reasonTouched, setReasonTouched] = useState(false)
@@ -46,18 +63,7 @@ export default function PurgePage() {
   const search = () => {
     setCTouched(true)
     if (cErr) return
-    const s = parseDateInput(c.start)
-    const e = parseDateInput(c.end)
-    const out = state.mailbox.filter((m) => {
-      if (m.purged) return false
-      if (c.sender && !m.sender.toLowerCase().includes(c.sender.trim().toLowerCase())) return false
-      if (c.domain && !m.sender.toLowerCase().endsWith('@' + c.domain.trim().toLowerCase().replace(/^@/, ''))) return false
-      if (c.keyword && !m.subject.toLowerCase().includes(c.keyword.trim().toLowerCase())) return false
-      const t = new Date(m.receivedAt)
-      if (s && t < s) return false
-      if (e && t > endOfDay(e)) return false
-      return true
-    })
+    const out = matchMailbox(state.mailbox, c)
     setResults(out)
     setSelected([])
     if (out.length === 0) setDialog('none')
@@ -78,7 +84,7 @@ export default function PurgePage() {
     try {
       const out = await api.purge.purgeEmails({ ids, failedIds: failed, criteria: purgeCriteriaLabel(c), reason })
       setFailedIds(failed)
-      setDoneMsg(`Purge complete. ${out.emails} emails were removed from ${out.inboxes} mailboxes`)
+      setDoneMsg(`Purge complete. ${out.emails} email(s) were removed from ${out.inboxes} mailbox(es)`)
       return failed.length ? 'partial' : 'ok'
     } catch (e) {
       setError(isApiError(e) ? e.message : 'Purge unsuccessful. Please try again later.')
@@ -107,7 +113,7 @@ export default function PurgePage() {
     try {
       const out = await api.purge.purgeEmails({ ids: failedIds, criteria: purgeCriteriaLabel(c), reason })
       setFailedIds([])
-      setDoneMsg(`Purge complete. ${out.emails} emails were removed from ${out.inboxes} mailboxes`)
+      setDoneMsg(`Purge complete. ${out.emails} email(s) were removed from ${out.inboxes} mailbox(es)`)
       setDialog('done')
     } catch {
       setRetryFailed(true)
@@ -138,7 +144,7 @@ export default function PurgePage() {
 
   return (
     <>
-      <PageHeader title="Purge Malicious Emails" uc="UC18" subtitle="Find a malicious email across organizational inboxes and remove every copy." />
+      <PageHeader title="Purge Malicious Emails" subtitle="Find a malicious email across organizational inboxes and remove every copy." />
       <Card title="1. Search criteria">
         <div className="grid gap-4 md:grid-cols-3">
           {inp('sender', 'Sender address', 'text', 'attacker@domain.com')}
@@ -173,7 +179,7 @@ export default function PurgePage() {
           <div className="mt-3 flex items-center justify-between">
             <RequirementMessage status={selected.length ? 'ok' : 'neutral'} base={REQ.purgeSelect} />
             <div className="text-sm font-medium">
-              {sel.length} emails selected · {totalInboxes} inboxes affected
+              {sel.length} email(s) selected · {totalInboxes} inbox(es) affected
             </div>
           </div>
         </Card>
@@ -198,7 +204,7 @@ export default function PurgePage() {
         message={
           <>
             <p>
-              This will permanently remove <strong>{sel.length} emails</strong> from <strong>{totalInboxes} inboxes</strong>.
+              This will permanently remove <strong>{sel.length} email(s)</strong> from <strong>{totalInboxes} inbox(es)</strong>.
             </p>
             {busy && <div className="mt-3"><Spinner label="Purging…" /></div>}
           </>

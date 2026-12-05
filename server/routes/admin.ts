@@ -114,7 +114,7 @@ export function adminRoutes(db: DB) {
     const me = requireRole(c.var.viewer, 'admin')
     const a = await body<RecordAuditExportArgs>(c)
     if (!/^audit_log_[\d-]+_[\d-]+\.csv$/.test(a.fileName ?? '')) throw badRequest('Invalid export file name.', 'fileName')
-    tx(db, () => writeAudit(db, me, 'Audit Export', a.fileName, { newValue: `${Number(a.count) || 0} entries` }))
+    tx(db, () => writeAudit(db, me, 'Audit Export', a.fileName, { newValue: `${Number(a.count) || 0} record(s)` }))
     return c.json({ ok: true })
   })
 

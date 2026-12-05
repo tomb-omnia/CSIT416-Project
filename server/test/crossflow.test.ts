@@ -44,3 +44,18 @@ test('changes persist across a new snapshot and are visible to the right roles o
   assert.ok((await state(AS.admin)).audit.some((a) => a.eventType === 'Domain Blocked' && a.target === 'persist-check.com'))
   assert.equal((await state(AS.officer)).audit.length, 0)
 })
+
+// Knowledge Base articles link to these, so they are not limited to General Users.
+test('every signed-in role can report and scan an attachment; signed-out requests cannot', async () => {
+  const { post } = await setup()
+  const content = 'From: Someone <a@lure.example>. Please sign in right away to keep your account open today.'
+  const incident = { incidentType: 'Phone Call', phone: '(201) 555-0123', occurredAt: new Date(Date.now() - 3_600_000).toISOString(), description: 'Caller asked for my password to fix a mailbox problem.' }
+  for (const [role, user] of Object.entries(AS)) {
+    assert.equal((await post('/api/email/reports', user, { sender: `${role}@lure.example`, subject: 'Hello', content })).status, 200, role)
+    assert.equal((await post('/api/incidents', user, incident)).status, 200, role)
+    assert.equal((await post('/api/scans/attachment', user, { name: 'invoice.pdf.exe', size: 2048 })).status, 200, role)
+  }
+  assert.equal((await post('/api/email/reports', null, { sender: 'a@lure.example', subject: 'Hello', content })).status, 401)
+  assert.equal((await post('/api/incidents', null, incident)).status, 401)
+  assert.equal((await post('/api/scans/attachment', null, { name: 'a.exe', size: 1 })).status, 401)
+})

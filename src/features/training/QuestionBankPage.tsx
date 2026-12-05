@@ -46,7 +46,7 @@ export default function QuestionBankPage() {
 
   return (
     <>
-      <PageHeader title="Question Bank" uc="UC11" back={{ to: '/training/manage', label: 'Training Management' }} subtitle="Questions used in module knowledge checks and assessments." actions={<Button onClick={() => open(null)}><Plus className="h-4 w-4" /> Add Question</Button>} />
+      <PageHeader title="Question Bank" back={{ to: '/training/manage', label: 'Training Management' }} subtitle="Questions used in module knowledge checks and assessments." actions={<Button onClick={() => open(null)}><Plus className="h-4 w-4" /> Add Question</Button>} />
       {editing && (
         <Card className="mb-6" title={editing === 'new' ? 'Add Question' : `Edit ${editing}`} actions={<Button size="sm" variant="ghost" aria-label="Close" onClick={() => setEditing(null)}><X className="h-4 w-4" /></Button>}>
           {saved ? (

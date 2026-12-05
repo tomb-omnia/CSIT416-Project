@@ -72,7 +72,7 @@ test('UC5 flag audit entry (conditional) and record an export', async () => {
   const again = await post('/api/admin/audit/flag', AS.admin, { id: entry.id })
   assert.equal(again.json.error?.code, 'CONFLICT')
   assert.equal((await post('/api/admin/audit/export', AS.admin, { fileName: 'audit_log_2026-09-01_2026-11-30.csv', count: 50 })).status, 200)
-  assert.equal(count("audit_log WHERE event_type = 'Audit Export' AND target = 'audit_log_2026-09-01_2026-11-30.csv' AND new_value = '50 entries'"), 1)
+  assert.equal(count("audit_log WHERE event_type = 'Audit Export' AND target = 'audit_log_2026-09-01_2026-11-30.csv' AND new_value = '50 record(s)'"), 1)
   assert.equal((await post('/api/admin/audit/export', AS.admin, { fileName: '../etc/passwd', count: 1 })).status, 400)
 })
 

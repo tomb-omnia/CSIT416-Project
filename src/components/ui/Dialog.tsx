@@ -197,7 +197,7 @@ export function CredentialConfirmDialog({ open, onConfirm, onCancel, message, bu
         onKeyDown={(e) => e.key === 'Enter' && submit()}
         className={`mt-1 block w-full rounded-md border px-3 py-2 ${err ? 'border-red-600' : 'border-slate-300'}`}
       />
-      {err ? <p className="mt-1.5 text-sm text-red-700">{err}</p> : <p className="mt-1.5 text-xs text-slate-500">Prototype: any password works except "wrong".</p>}
+      {err && <p className="mt-1.5 text-sm text-red-700">{err}</p>}
     </Dialog>
   )
 }

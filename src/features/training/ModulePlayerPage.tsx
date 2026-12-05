@@ -90,7 +90,7 @@ export default function ModulePlayerPage() {
   if (finished)
     return (
       <>
-        <PageHeader title={m.title} back={{ to: '/my-training', label: 'My Training' }} uc="UC12" />
+        <PageHeader title={m.title} back={{ to: '/my-training', label: 'My Training' }} />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -112,7 +112,6 @@ export default function ModulePlayerPage() {
     <>
       <PageHeader
         title={m.title}
-        uc="UC12"
         back={{ to: '/my-training', label: 'My Training' }}
         subtitle={m.description}
         actions={completed && m.certifiable ? <LinkButton to={`/my-training/${m.id}/certificate`}>Generate Certificate</LinkButton> : undefined}

@@ -73,7 +73,7 @@ export default function LoginPage() {
 
       <div className="mt-8 rounded-lg border border-dashed border-accent-200 bg-accent-50/60 p-4">
         <div className="mb-1 text-sm font-semibold text-accent-900">Demo sign-in</div>
-        <p className="mb-3 text-xs text-slate-600">Prototype only: jump straight in as any actor.</p>
+        <p className="mb-3 text-xs text-slate-600">Jump straight in as any role.</p>
         <div className="grid grid-cols-2 gap-2">
           {(Object.keys(ROLE_LABEL) as Role[]).map((r) => {
             const Icon = roleIcons[r]

@@ -38,7 +38,6 @@ export function AdvisoriesPage() {
     <>
       <PageHeader
         title="Security Advisories"
-        uc="UC28"
         subtitle="Formal advisories about vulnerabilities, threats, and policy changes."
         actions={
           <>
@@ -132,7 +131,7 @@ export function AdvisoryPage() {
   const acked = a.acks.includes(me.username)
   return (
     <>
-      <PageHeader title={a.title} uc="UC28" back={{ to: '/advisories', label: 'Advisories' }} actions={<SeverityChip severity={a.severity} />} subtitle={`Published ${fmtDate(a.publishedAt)} by ${a.author}`} />
+      <PageHeader title={a.title} back={{ to: '/advisories', label: 'Advisories' }} actions={<SeverityChip severity={a.severity} />} subtitle={`Published ${fmtDate(a.publishedAt)} by ${a.author}`} />
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <Card>
           <AdvisoryBody a={a} />
@@ -203,13 +202,15 @@ export function AdvisoryEditorPage() {
   // Holds the status of a failed save so "Try Again" repeats it (UC28 11A1, 11A2).
   const [failed, setFailed] = useState<Advisory['status'] | null>(null)
   const labels = { title: 'Title', audience: 'Audience', summary: 'Summary', details: 'Details', actions: 'Recommended actions', references: 'References', effective: 'Effective date' }
+  // Empty while no valid date is entered (converting an empty date would throw).
+  const effectiveIso = parseDateInput(v.effective)?.toISOString() ?? ''
 
   /** Preview only; the data layer builds the stored record (src/api/advisories.ts). */
   const build = (status: Advisory['status']): Advisory => ({
     id: existing?.id ?? 'preview',
     title: v.title.trim(), severity: v.severity, audience: v.audience, summary: v.summary.trim(), details: v.details,
     actions: v.actions.map((x) => x.trim()).filter(Boolean), references: v.references.map((x) => x.trim()).filter(Boolean),
-    effectiveDate: new Date(`${v.effective}T00:00:00`).toISOString(), status, requireAck: v.requireAck, acks: existing?.acks ?? [],
+    effectiveDate: effectiveIso, status, requireAck: v.requireAck, acks: existing?.acks ?? [],
     publishedAt: status === 'Published' ? (existing?.publishedAt ?? nowIso()) : null, author: existing?.author ?? me.username,
   })
   const save = async (status: Advisory['status']) => {
@@ -222,7 +223,7 @@ export function AdvisoryEditorPage() {
     try {
       const res = await api.advisories.save({
         id: existing?.id, status, title: v.title, severity: v.severity, audience: v.audience, summary: v.summary, details: v.details,
-        actions: v.actions, references: v.references, effectiveDate: new Date(`${v.effective}T00:00:00`).toISOString(), requireAck: v.requireAck, notify: notified,
+        actions: v.actions, references: v.references, effectiveDate: effectiveIso, requireAck: v.requireAck, notify: notified,
       })
       advId = res.id
     } catch (e) {
@@ -260,7 +261,6 @@ export function AdvisoryEditorPage() {
     <>
       <PageHeader
         title={existing ? 'Edit Advisory' : 'New Advisory'}
-        uc="UC28"
         back={{ to: '/advisories', label: 'Advisories' }}
         subtitle="A formal advisory about a vulnerability, threat, or policy change."
         actions={<Button variant="secondary" onClick={() => setPreview((p) => !p)}>{preview ? <><PenSquare className="h-4 w-4" /> Edit</> : <><Eye className="h-4 w-4" /> Preview</>}</Button>}
@@ -313,7 +313,10 @@ export function AdvisoryEditorPage() {
       )}
       </LoadGate>
       <div className="mt-6 flex gap-3">
-        <Button variant="secondary" onClick={() => form.submit({ title: errors.title }, labels) && save('Draft')}>Save Draft</Button>
+        {/* Saving a published advisory as a draft would silently unpublish it, so the button is hidden then. */}
+        {existing?.status !== 'Published' && (
+          <Button variant="secondary" onClick={() => { if (form.submit({ title: errors.title, effective: errors.effective }, labels)) save('Draft'); else setPreview(false) }}>Save Draft</Button>
+        )}
         {!preview && <Button variant="secondary" onClick={() => setPreview(true)}><Eye className="h-4 w-4" /> Preview</Button>}
         <Button onClick={() => { if (form.submit(errors, labels)) setConfirm(true); else setPreview(false) }}>Publish Advisory</Button>
         {/* UC28 3A1 / 9A1: cancel discards pending changes and returns to advisory management. */}
