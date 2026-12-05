@@ -1,6 +1,6 @@
 // Security Console (CSO), Training Management (TC), Administrator Dashboard (SA).
 
-import { Activity, Ban, BarChart3, CalendarClock, ClipboardCheck, FilePlus2, FileSearch, Fish, Flag, FolderSearch, ListChecks, Megaphone, MessageSquareWarning, ScrollText, Settings2, ShieldAlert, ShieldCheck, Siren, Target, Trash2, UserCheck, Users } from 'lucide-react'
+import { Activity, Ban, BarChart3, CalendarClock, ClipboardCheck, FilePlus2, FileSearch, Fish, Flag, FolderSearch, ListChecks, Megaphone, MessageSquareWarning, ScrollText, Settings2, ShieldAlert, Siren, Target, Trash2, UserCheck, Users } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
 import { PageHeader, TileGrid } from '../../components/ui/Card'
 import { isPastDeadline } from '../../lib/dates'
@@ -67,8 +67,7 @@ export function TrainingManagement() {
         tiles={[
           { to: '/training/modules/new', label: 'Create Module', description: 'Build a new training module.', icon: FilePlus2 },
           { to: '/training/assign', label: 'Assign Training', description: 'Assign a module to users.', icon: ClipboardCheck },
-          { to: '/training/remedial', label: 'Assign Remedial Training', description: 'Follow up on failed phishing tests.', icon: Target },
-          { to: '/training/awareness', label: 'Assign Security Awareness Training', description: 'Assign awareness modules.', icon: ShieldCheck },
+          { to: '/training/targeted', label: 'Targeted Training', description: 'Assign remedial or security awareness training.', icon: Target },
           { to: '/training/deadlines', label: 'Manage Deadlines', description: 'Change completion deadlines.', icon: CalendarClock },
           { to: '/training/questions', label: 'Question Bank', description: 'Manage quiz questions.', icon: ListChecks },
           { to: '/training/reports', label: 'Compliance Report', description: 'Generate compliance reports.', icon: BarChart3 },

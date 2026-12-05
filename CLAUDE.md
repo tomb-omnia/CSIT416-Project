@@ -269,7 +269,7 @@ Format: route, then what must be on screen, then the rules and alternate states 
 
 ### Training (Training Coordinator unless noted)
 
-**Training Management** `/training/manage`: tiles for Create Module, Assign Training, Assign Remedial Training, Manage Deadlines, Question Bank, Compliance Report, Phishing Test Results.
+**Training Management** `/training/manage`: tiles for Create Module, Assign Training, Targeted Training, Manage Deadlines, Question Bank, Compliance Report, Phishing Test Results.
 
 **UC8 Create Training Modules** `/training/modules/new`
 - Title 5 to 100, Description 20 to 500, Content with at least one section (section editor: add/remove/reorder sections, each with heading + body + optional quiz from question bank).
@@ -285,10 +285,11 @@ Format: route, then what must be on screen, then the rules and alternate states 
 **UC11 Manage Question Bank** `/training/questions`
 - Table of questions with Add, Edit, Delete. Form: question text (min 10 chars), answer choices (2 to 6), mark one correct. Messages: "Question Required", "Question Too Short", "Select Correct Answer", "Question Saved". Delete asks for confirmation.
 
-**UC22 Assign Remedial Training** `/training/remedial`
+**UC22 Assign Remedial Training** `/training/targeted?type=remedial`
+- UC22 and UC23 share one "Targeted Training" page with a Remedial / Security Awareness switch (one sidebar item and one tile). `/training/remedial` and `/training/awareness` redirect to it, keeping any pre-selected users.
 - User list with training status and recent phishing test results (failed tests highlighted). Select user(s), view history, pick a remedial module (title, description, est. time), optional future deadline, review, "Assign Training", "Remedial Training Successfully Assigned." Show the "already assigned" notice for one seeded user.
 
-**UC23 Assign Security Awareness Training** `/training/awareness`
+**UC23 Assign Security Awareness Training** `/training/targeted?type=awareness`
 - Same assignment pattern as UC22 limited to security awareness modules; multi-select users, inactive users excluded with notice. Reuse UC9/UC22 components.
 
 **UC14 Generate Compliance Report** `/training/reports`

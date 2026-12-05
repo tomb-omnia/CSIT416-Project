@@ -64,6 +64,13 @@ function RequireLogin({ children }: { children: ReactNode }) {
   return me ? <>{children}</> : <Navigate to="/login" replace state={{ from: loc.pathname }} />
 }
 
+/** Redirect to Targeted Training, keeping any pre-selected users. */
+function ToTargeted({ type }: { type: 'remedial' | 'awareness' }) {
+  const params = new URLSearchParams(useLocation().search)
+  params.set('type', type)
+  return <Navigate to={`/training/targeted?${params}`} replace />
+}
+
 export default function App() {
   const { me } = useDemo()
   const r = (roles: Role[], el: ReactNode) => <Guard roles={roles}>{el}</Guard>
@@ -126,8 +133,10 @@ export default function App() {
         <Route path="/training/assign" element={r(TC, <AssignTrainingPage />)} />
         <Route path="/training/deadlines" element={r(TC, <DeadlinesPage />)} />
         <Route path="/training/questions" element={r(TC, <QuestionBankPage />)} />
-        <Route path="/training/remedial" element={r(TC, <TargetedAssignPage key="remedial" kind="remedial" />)} />
-        <Route path="/training/awareness" element={r(TC, <TargetedAssignPage key="awareness" kind="awareness" />)} />
+        <Route path="/training/targeted" element={r(TC, <TargetedAssignPage />)} />
+        {/* Older addresses, still used by notifications, test results, and investigations */}
+        <Route path="/training/remedial" element={<ToTargeted type="remedial" />} />
+        <Route path="/training/awareness" element={<ToTargeted type="awareness" />} />
         <Route path="/training/reports" element={r(TC, <ComplianceReportPage />)} />
 
         {/* Phishing tests */}
