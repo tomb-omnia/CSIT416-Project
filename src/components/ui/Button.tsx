@@ -22,7 +22,7 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean; size?: 'sm' }) {
   return (
-    <button type="button" className={`${base} ${styles[variant]} ${size === 'sm' ? 'px-2.5 py-1 text-xs' : ''} ${className}`} disabled={rest.disabled || loading} {...rest}>
+    <button type="button" className={`${base} ${styles[variant]} ${size === 'sm' ? 'px-2.5 py-1 text-xs' : ''} ${className}`} {...rest} disabled={rest.disabled || loading}>
       {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
       {children}
     </button>

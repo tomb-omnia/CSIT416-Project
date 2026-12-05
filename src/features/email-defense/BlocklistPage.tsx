@@ -73,7 +73,6 @@ export default function BlocklistPage() {
     <>
       <PageHeader
         title="Domain Blocklist"
-        uc="UC20"
         subtitle="Links, attachments, and senders from these domains are automatically treated as malicious."
         actions={
           <Button onClick={() => setAdding(true)}>

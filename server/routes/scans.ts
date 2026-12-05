@@ -8,7 +8,7 @@ import * as V from '../../src/lib/validators'
 import { nowIso } from '../../src/lib/dates'
 import { scanFile, scanLink } from '../../src/store/mockRules'
 import type { ScanRecord } from '../../src/store/types'
-import { requireRole, type AppEnv } from '../auth'
+import { requireRole, requireUser, type AppEnv } from '../auth'
 import { tx, type DB } from '../db'
 import { nextId } from '../lib/effects'
 import { body, check } from '../lib/http'
@@ -34,7 +34,7 @@ export function scansRoutes(db: DB) {
   })
 
   r.post('/attachment', async (c) => {
-    const me = requireRole(c.var.viewer, 'general')
+    const me = requireUser(c.var.viewer)
     const a = await body<ScanAttachmentArgs>(c)
     check(V.attachment({ name: String(a.name ?? ''), size: Number(a.size) || 0 }), 'file')
     const verdict = tx(db, () => {

@@ -46,7 +46,7 @@ export function ActivityListPage() {
   const filtering = !!(qt || type || status || from || to)
   return (
     <>
-      <PageHeader title="System Activity Logs" uc="UC35" subtitle="Find suspicious behavior, failed logins, and unauthorized access attempts." />
+      <PageHeader title="System Activity Logs" subtitle="Find suspicious behavior, failed logins, and unauthorized access attempts." />
       <div className="mb-4 grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
         <div>
           <label htmlFor="ac-q" className="mb-1 block text-xs font-medium text-slate-600">Search by username or Log ID</label>
@@ -144,7 +144,7 @@ export function ActivityDetailPage() {
   if (done)
     return (
       <>
-        <PageHeader title={`Activity ${a.id}`} uc="UC35" back={back} />
+        <PageHeader title={`Activity ${a.id}`} back={back} />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -157,7 +157,7 @@ export function ActivityDetailPage() {
 
   return (
     <>
-      <PageHeader title={`Activity ${a.id}`} uc="UC35" back={back} actions={a.flag && <StatusBadge status="Flagged for Investigation" />} />
+      <PageHeader title={`Activity ${a.id}`} back={back} actions={a.flag && <StatusBadge status="Flagged for Investigation" />} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Details">
           <DetailList items={[['Log ID', <span className="font-mono">{a.id}</span>], ['Username', a.username], ['Activity type', a.type], ['Date/time', new Date(a.time).toLocaleString()], ['IP address', a.ip || 'Not available'], ['Result', <StatusBadge status={a.status === 'Success' ? 'Success' : 'Failure'} />]]} />

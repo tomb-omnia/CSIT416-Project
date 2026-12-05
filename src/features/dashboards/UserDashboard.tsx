@@ -8,26 +8,18 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Banner } from '../../components/ui/Banner'
 import { fmtDate, fmtDateTime, isPastDeadline } from '../../lib/dates'
 import { LinkButton } from '../../components/ui/Button'
-
-export function activeBannerBulletins(bulletins: ReturnType<typeof useDemo>['state']['bulletins']) {
-  return bulletins.filter((b) => b.banner && !b.draft && !b.retired && new Date(b.expiresAt).getTime() > Date.now())
-}
+import { BulletinBanners } from './BulletinBanners'
 
 export default function UserDashboard() {
   const { state } = useDemo()
   const me = useMe()
-  const banners = activeBannerBulletins(state.bulletins)
   const assigned = state.assignments.filter((a) => a.username === me.username && a.status !== 'Completed')
   const notes = state.notifications.filter((n) => n.to === me.username).slice(0, 4)
   const pendingAck = state.advisories.filter((a) => a.status === 'Published' && a.requireAck && !a.acks.includes(me.username))
 
   return (
     <>
-      {banners.map((b) => (
-        <Banner key={b.id} tone="warning" className="mb-4" title={`Active bulletin: ${b.headline}`} action={<Link to={`/bulletins#${b.id}`} className="whitespace-nowrap text-sm font-medium underline">Read bulletin</Link>}>
-          {b.lookFor}
-        </Banner>
-      ))}
+      <BulletinBanners />
       {pendingAck.map((a) => (
         <Banner key={a.id} tone="info" className="mb-4" title={`Advisory requires your acknowledgment: ${a.title}`} action={<Link to={`/advisories/${a.id}`} className="whitespace-nowrap text-sm font-medium underline">Open advisory</Link>} />
       ))}

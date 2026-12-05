@@ -63,7 +63,7 @@ export default function DeadlinesPage() {
   if (stage === 'done')
     return (
       <>
-        <PageHeader title="Manage Deadlines" uc="UC10" />
+        <PageHeader title="Manage Deadlines" />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -77,7 +77,7 @@ export default function DeadlinesPage() {
   if (stage === 'confirm' && a)
     return (
       <>
-        <PageHeader title="Confirm deadline change" uc="UC10" />
+        <PageHeader title="Confirm deadline change" />
         <Card>
           <DetailList items={[['User', a.username], ['Module', state.modules.find((m) => m.id === a.moduleId)?.title], ['Original deadline', fmtDate(a.deadline)], ['New deadline', <strong>{fmtDate(newIso)}</strong>]]} />
           <div className="mt-6 flex gap-3">
@@ -90,7 +90,7 @@ export default function DeadlinesPage() {
 
   return (
     <>
-      <PageHeader title="Manage Deadlines" uc="UC10" back={{ to: '/training/manage', label: 'Training Management' }} subtitle="Select an assignment, then choose a new completion deadline." />
+      <PageHeader title="Manage Deadlines" back={{ to: '/training/manage', label: 'Training Management' }} subtitle="Select an assignment, then choose a new completion deadline." />
       <div className="mb-3 w-72">
         <PlainSelect aria-label="Filter by module" value={mod} onChange={(e) => setMod(e.target.value)}>
           <option value="">All modules</option>

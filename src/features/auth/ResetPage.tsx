@@ -37,7 +37,7 @@ export function ResetRequestPage() {
   }
 
   return (
-    <AuthLayout title="Reset Password" uc="UC2" subtitle="We will send a recovery link to your organizational email.">
+    <AuthLayout title="Reset Password" subtitle="We will send a recovery link to your organizational email.">
       {!sentTo ? (
         <form onSubmit={submit} noValidate>
           <TextField name="email" label="Organizational Email" type="email" value={form.values.email} onChange={(e) => form.set('email', e.target.value)} status={form.status('email', err)} base={REQ.recoverEmail} error={err} />
@@ -52,7 +52,7 @@ export function ResetRequestPage() {
           </Banner>
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <Inbox className="h-4 w-4" aria-hidden /> Check your inbox (simulated)
+              <Inbox className="h-4 w-4" aria-hidden /> Check your inbox
             </div>
             <div className="rounded-md border border-slate-200 bg-white p-3 text-sm">
               <div className="font-medium">PhishGuard Account Recovery</div>
@@ -114,7 +114,7 @@ export function ResetNewPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Choose a New Password" uc="UC2" subtitle={email ? `Resetting the password for ${email}.` : undefined}>
+    <AuthLayout title="Choose a New Password" subtitle={email ? `Resetting the password for ${email}.` : undefined}>
       <form onSubmit={submit} noValidate>
         <TextField name="password" label="New Password" type="password" autoComplete="new-password" value={form.values.password} onChange={(e) => form.set('password', e.target.value)} status={form.status('password', errors.password)} base={REQ.password(minPw)} error={errors.password} />
         <TextField name="confirm" label="Confirm Password" type="password" autoComplete="new-password" value={form.values.confirm} onChange={(e) => form.set('confirm', e.target.value)} status={form.status('confirm', errors.confirm)} base={REQ.confirm} error={errors.confirm} />

@@ -46,7 +46,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthLayout title="Register Account" uc="UC1" subtitle="Create a PhishGuard account with your organizational email.">
+    <AuthLayout title="Register Account" subtitle="Create a PhishGuard account with your organizational email.">
       <form onSubmit={submit} noValidate>
         <TextField name="username" label="Username" autoComplete="username" value={v.username} onChange={(e) => form.set('username', e.target.value)} status={form.status('username', errors.username)} base={REQ.username} error={errors.username} />
         <TextField name="email" label="Organizational Email" type="email" autoComplete="email" value={v.email} onChange={(e) => form.set('email', e.target.value)} status={form.status('email', errors.email)} base={REQ.regEmail} error={errors.email} hint={`Approved domains: ${state.policies.approvedDomains.join(', ')}`} />

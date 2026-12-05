@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FileUp, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
+import { HOME } from '../../components/layout/nav'
 import * as V from '../../lib/validators'
 import { REQ, SUPPORTED_EXT } from '../../lib/validators'
 import { useForm } from '../../components/ui/useForm'
@@ -67,7 +68,7 @@ export function ScanLinkPage() {
 
   return (
     <>
-      <PageHeader title="Scan Link" uc="UC16" subtitle="Check a link for phishing and malicious indicators before you visit it." />
+      <PageHeader title="Scan Link" subtitle="Check a link for phishing and malicious indicators before you visit it." />
       <Card>
         <form onSubmit={scan} noValidate className="max-w-2xl">
           <TextField name="link" label="Link" placeholder="https://" value={form.values.link} onChange={(e) => form.set('link', e.target.value)} status={form.status('link', err)} base={REQ.link} error={err} disabled={scanning} />
@@ -98,9 +99,6 @@ export function ScanLinkPage() {
             </div>
           </div>
         )}
-        <p className="mt-6 text-xs text-slate-500">
-          Demo tips: links on the Domain Blocklist, raw IP hosts (http://192.168.4.20/login), shorteners (https://bit.ly/x), and lookalikes (https://paypa1-account.com) are malicious.
-        </p>
       </Card>
       <SlowDialog open={slow} />
       <MessageDialog open={dialog === 'required'} onClose={() => { setDialog(null); document.getElementById('f-link')?.focus() }} tone="error" title="Scan not started" message={<span className="text-red-700">Link is required</span>} />
@@ -130,6 +128,7 @@ const SAMPLES: FileMeta[] = [
 
 export function ScanAttachmentPage() {
   const { simulate } = useDemo()
+  const me = useMe()
   const api = useApi()
   const nav = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -182,7 +181,7 @@ export function ScanAttachmentPage() {
   const tone = result?.verdict === 'Safe' ? 'green' : result?.verdict === 'Malicious' ? 'red' : 'yellow'
   return (
     <>
-      <PageHeader title="Scan Attachment" uc="UC17" subtitle="Check a file for malware before you open it. Files never leave your browser in this prototype." />
+      <PageHeader title="Scan Attachment" subtitle="Check a file for malware before you open it. Files never leave your browser." />
       <Card>
         <div className="max-w-2xl">
           <FieldGroup name="file" label="File to scan" status={status} base={REQ.file} error={err}>
@@ -215,7 +214,7 @@ export function ScanAttachmentPage() {
             {scanning && <Spinner label="Scanning…" />}
           </div>
           <div className="mt-6 rounded-md bg-slate-50 p-3">
-            <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Demo sample files</div>
+            <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Sample files</div>
             <div className="flex flex-wrap gap-2">
               {SAMPLES.map((s) => (
                 <Button key={s.name} size="sm" variant="secondary" disabled={scanning} onClick={() => choose(s)}>
@@ -234,7 +233,7 @@ export function ScanAttachmentPage() {
             <p className="mt-1 font-mono text-sm">{result.name}</p>
             <p className="mt-2 text-sm text-slate-700">{result.detail}</p>
             <p className="mt-2 text-xs text-slate-500">The file has been discarded.</p>
-            <Button variant="secondary" className="mt-4" onClick={() => nav('/home')}>
+            <Button variant="secondary" className="mt-4" onClick={() => nav(HOME[me.role])}>
               Done
             </Button>
           </div>
@@ -254,7 +253,7 @@ export function ScanHistoryPage() {
   const rows = state.scans.filter((s) => s.username === me.username)
   return (
     <>
-      <PageHeader title="Scan History" subtitle="Links and attachments you have scanned (UC16, UC17)." />
+      <PageHeader title="Scan History" subtitle="Links and attachments you have scanned." />
       <DataTable
         rows={rows}
         rowKey={(r) => r.id}

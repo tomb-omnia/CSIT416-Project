@@ -19,6 +19,15 @@ const mailKey = (sender: string, subject: string) => `${sender}|${subject}`.toLo
  */
 export const pickFailedIds = (selectedIds: string[]) => (selectedIds.length ? [selectedIds[selectedIds.length - 1]] : [])
 
+/**
+ * ASSUMPTION: a newly reported email sits in the reporter's mailbox, so it can be found and purged
+ * (UC18). Returns null when that sender and subject is already waiting in the mailboxes.
+ */
+export function mailboxEntryForReport(mailbox: MailboxEmail[], r: { id: string; sender: string; subject: string; submittedAt: string }, recipient: string): MailboxEmail | null {
+  if (mailbox.some((m) => !m.purged && mailKey(m.sender, m.subject) === mailKey(r.sender, r.subject))) return null
+  return { id: `M-${r.id}`, sender: r.sender, subject: r.subject, receivedAt: r.submittedAt, inboxes: 1, recipients: [recipient], purged: false }
+}
+
 export interface PurgePlan {
   /** Mailbox rows that will be marked purged (selected, not failed, not already purged). */
   purged: MailboxEmail[]
@@ -46,4 +55,4 @@ export function purgeCriteriaLabel(c: { sender: string; domain: string; keyword:
   return `criteria: ${[c.sender, c.domain, c.keyword, c.start && `${c.start} to ${c.end}`].filter(Boolean).join(', ')}`
 }
 
-export const purgeAuditValue = (emails: number, inboxes: number, reason: string) => `${emails} emails, ${inboxes} inboxes. Reason: ${reason}`
+export const purgeAuditValue = (emails: number, inboxes: number, reason: string) => `${emails} email(s), ${inboxes} inbox(es). Reason: ${reason}`

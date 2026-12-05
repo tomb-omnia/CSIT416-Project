@@ -33,7 +33,8 @@ export default function ComplianceReportPage() {
     dates: !v.start || !v.end ? 'Date Required' : !s || !e ? 'Invalid Date' : s > e ? 'Invalid Date Range' : null,
     groups: v.groups.length ? null : 'Select Users or Groups',
   }
-  const [report, setReport] = useState<{ id: string; at: string; type: string; rows: Assignment[] } | null>(null)
+  // The report keeps its own date range, so editing the form afterwards cannot change or break it.
+  const [report, setReport] = useState<{ id: string; at: string; type: string; from: string; to: string; rows: Assignment[] } | null>(null)
   const [noRecords, setNoRecords] = useState(false)
 
   const generate = async () => {
@@ -47,7 +48,7 @@ export default function ComplianceReportPage() {
     }
     try {
       const { id } = await api.training.generateComplianceReport({ type: v.type })
-      setReport({ id, at: nowIso(), type: v.type, rows })
+      setReport({ id, at: nowIso(), type: v.type, from: s!.toISOString(), to: e!.toISOString(), rows })
     } catch {
       toast('The report could not be generated. Please try again.', 'error')
     }
@@ -69,7 +70,7 @@ export default function ComplianceReportPage() {
 
   return (
     <>
-      <PageHeader title="Compliance Report" uc="UC14" back={{ to: '/training/manage', label: 'Training Management' }} subtitle="Training progress, completion status, and assessment scores." />
+      <PageHeader title="Compliance Report" back={{ to: '/training/manage', label: 'Training Management' }} subtitle="Training progress, completion status, and assessment scores." />
       <Card className="no-print">
         <div className="grid gap-x-6 md:grid-cols-3">
           <SelectField name="type" label="Report type" value={v.type} onChange={(ev) => form.set('type', ev.target.value)} status={form.status('type', errors.type)} base="Select a report type" error={errors.type}>
@@ -100,7 +101,7 @@ export default function ComplianceReportPage() {
       {report && (
         <div className="mt-6 space-y-6">
           <Banner tone="success" className="no-print" title="Report Generated successfully" action={<Button variant="secondary" onClick={() => { window.print(); toast('Report Generated successfully') }}><Download className="h-4 w-4" /> Download PDF</Button>} />
-          <Card title={`${report.type} report`} actions={<span className="text-xs text-slate-500">{report.id} · {fmtDateTime(report.at)} · {fmtDate(s!.toISOString())} to {fmtDate(e!.toISOString())}</span>}>
+          <Card title={`${report.type} report`} actions={<span className="text-xs text-slate-500">{report.id} · {fmtDateTime(report.at)} · {fmtDate(report.from)} to {fmtDate(report.to)}</span>}>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <div><div className="text-2xl font-semibold">{rows.length}</div><div className="text-sm text-slate-600">Assignments</div></div>
               <div><div className="text-2xl font-semibold text-green-700">{rate}%</div><div className="text-sm text-slate-600">Completion rate</div></div>

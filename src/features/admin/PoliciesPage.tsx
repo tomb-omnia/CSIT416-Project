@@ -81,7 +81,7 @@ export default function PoliciesPage() {
 
   return (
     <>
-      <PageHeader title="Security Policies" uc="UC4" subtitle="Changes apply immediately to new logins, active sessions, registrations, and password changes." />
+      <PageHeader title="Security Policies" subtitle="Changes apply immediately to new logins, active sessions, registrations, and password changes." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Password Policy">{num('minPasswordLength', 'Minimum Password Length', 8, 20, 'characters')}</Card>
         <Card title="Automated Account Deactivation">

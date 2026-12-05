@@ -17,7 +17,7 @@ export default function MyTrainingPage() {
   mine.sort((a, b) => order[a.status] - order[b.status])
   return (
     <>
-      <PageHeader title="My Training" uc="UC12, UC33" subtitle="Your assigned cybersecurity training modules." actions={<LinkButton to="/my-certificates" variant="secondary"><Award className="h-4 w-4" /> My Certificates</LinkButton>} />
+      <PageHeader title="My Training" subtitle="Your assigned cybersecurity training modules." actions={<LinkButton to="/my-certificates" variant="secondary"><Award className="h-4 w-4" /> My Certificates</LinkButton>} />
       {mine.length === 0 ? (
         <EmptyState>No Completed Training Modules Available. You have no assigned training yet.</EmptyState>
       ) : (

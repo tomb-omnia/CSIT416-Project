@@ -45,7 +45,7 @@ export function IncidentListPage() {
 
   return (
     <>
-      <PageHeader title="Incoming Incidents" uc="UC30" subtitle="Phone and text phishing incidents reported by users." />
+      <PageHeader title="Incoming Incidents" subtitle="Phone and text phishing incidents reported by users." />
       <div className="mb-4 grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
         <div>
           <label htmlFor="inc-q" className="mb-1 block text-xs font-medium text-slate-600">
@@ -168,7 +168,7 @@ export function IncidentDetailPage() {
   if (done)
     return (
       <>
-        <PageHeader title={`Incident ${r.id}`} uc="UC30" back={back} />
+        <PageHeader title={`Incident ${r.id}`} back={back} />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -188,7 +188,7 @@ export function IncidentDetailPage() {
 
   return (
     <>
-      <PageHeader title={`Incident ${r.id}`} uc="UC30" back={back} subtitle={`${r.incidentType} reported by ${r.reporter}`} actions={<StatusBadge status={r.status} />} />
+      <PageHeader title={`Incident ${r.id}`} back={back} subtitle={`${r.incidentType} reported by ${r.reporter}`} actions={<StatusBadge status={r.status} />} />
       <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
         <Card title="Incident information">
           <DetailList

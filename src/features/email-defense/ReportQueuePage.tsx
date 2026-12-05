@@ -41,7 +41,7 @@ export function ReportQueuePage() {
 
   return (
     <>
-      <PageHeader title="Reported Emails Queue" uc="UC19" subtitle="Review reported emails and classify each as Phishing, Spam, or Legitimate." />
+      <PageHeader title="Reported Emails Queue" subtitle="Review reported emails and classify each as Phishing, Spam, or Legitimate." />
       <div className="mb-4 flex gap-1 border-b" role="tablist">
         {(['pending', 'history'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === t ? 'border-accent-700 text-accent-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
@@ -107,7 +107,7 @@ export function ClassifyReportPage() {
   if (r.status !== 'Pending Review' && !followUp)
     return (
       <>
-        <PageHeader title={`Report ${r.id}`} uc="UC19" back={{ to: '/security/reports', label: 'Reported Emails Queue' }} />
+        <PageHeader title={`Report ${r.id}`} back={{ to: '/security/reports', label: 'Reported Emails Queue' }} />
         <Banner tone="info" title={`This report is ${r.status}.`}>Classified by {r.classifiedBy} on {fmtDateTime(r.classifiedAt)}.</Banner>
       </>
     )
@@ -146,7 +146,7 @@ export function ClassifyReportPage() {
 
   return (
     <>
-      <PageHeader title={`Report ${r.id}`} uc="UC19" back={{ to: '/security/reports', label: 'Reported Emails Queue' }} subtitle={`Reported by ${r.reporter} on ${fmtDateTime(r.submittedAt)}`} />
+      <PageHeader title={`Report ${r.id}`} back={{ to: '/security/reports', label: 'Reported Emails Queue' }} subtitle={`Reported by ${r.reporter} on ${fmtDateTime(r.submittedAt)}`} />
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
           <Card title="Report details">

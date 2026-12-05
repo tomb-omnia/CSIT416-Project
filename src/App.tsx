@@ -9,7 +9,7 @@ import { HOME } from './components/layout/nav'
 import LoginPage from './features/auth/LoginPage'
 import RegisterPage from './features/auth/RegisterPage'
 import { ResetNewPasswordPage, ResetRequestPage } from './features/auth/ResetPage'
-import { AboutPage, AccessDenied, NotFound, NotificationsPage, NotInPrototype } from './features/misc/MiscPages'
+import { AboutPage, AccessDenied, NotFound, NotificationsPage } from './features/misc/MiscPages'
 import UserDashboard from './features/dashboards/UserDashboard'
 import { AdminDashboard, SecurityConsole, TrainingManagement } from './features/dashboards/RoleDashboards'
 import ReportEmailPage from './features/email-defense/ReportEmailPage'
@@ -64,6 +64,13 @@ function RequireLogin({ children }: { children: ReactNode }) {
   return me ? <>{children}</> : <Navigate to="/login" replace state={{ from: loc.pathname }} />
 }
 
+/** Redirect to Targeted Training, keeping any pre-selected users. */
+function ToTargeted({ type }: { type: 'remedial' | 'awareness' }) {
+  const params = new URLSearchParams(useLocation().search)
+  params.set('type', type)
+  return <Navigate to={`/training/targeted?${params}`} replace />
+}
+
 export default function App() {
   const { me } = useDemo()
   const r = (roles: Role[], el: ReactNode) => <Guard roles={roles}>{el}</Guard>
@@ -81,7 +88,6 @@ export default function App() {
         <Route path="/" element={<Navigate to={me ? HOME[me.role] : '/login'} replace />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/about" element={<AboutPage />} />
-        <Route path="/not-in-prototype" element={<NotInPrototype />} />
 
         {/* General User */}
         <Route path="/home" element={r(G, <UserDashboard />)} />
@@ -90,16 +96,18 @@ export default function App() {
         <Route path="/my-training/:moduleId" element={r(G, <ModulePlayerPage />)} />
         <Route path="/my-training/:moduleId/certificate" element={r(G, <GenerateCertificatePage />)} />
         <Route path="/my-certificates" element={r(G, <MyCertificatesPage />)} />
-        <Route path="/report/email" element={r(G, <ReportEmailPage />)} />
-        <Route path="/report/phone-text" element={r(G, <ReportPhoneTextPage />)} />
-        <Route path="/my-reports" element={r(G, <MyReportsPage />)} />
         <Route path="/scan/link" element={r(G, <ScanLinkPage />)} />
-        <Route path="/scan/attachment" element={r(G, <ScanAttachmentPage />)} />
         <Route path="/scan-history" element={r(G, <ScanHistoryPage />)} />
         <Route path="/verify-sender" element={r(G, <VerifySenderPage />)} />
         <Route path="/verification-history" element={r(G, <VerificationHistoryPage />)} />
         <Route path="/checkup" element={r(G, <CheckupPage />)} />
         <Route path="/checkup/history" element={r(G, <CheckupHistoryPage />)} />
+
+        {/* Linked from Knowledge Base articles, or reached from those pages: every signed-in role */}
+        <Route path="/report/email" element={<ReportEmailPage />} />
+        <Route path="/report/phone-text" element={<ReportPhoneTextPage />} />
+        <Route path="/my-reports" element={<MyReportsPage />} />
+        <Route path="/scan/attachment" element={<ScanAttachmentPage />} />
 
         {/* Knowledge Base (shared) */}
         <Route path="/kb" element={<KbPortalPage />} />
@@ -125,8 +133,10 @@ export default function App() {
         <Route path="/training/assign" element={r(TC, <AssignTrainingPage />)} />
         <Route path="/training/deadlines" element={r(TC, <DeadlinesPage />)} />
         <Route path="/training/questions" element={r(TC, <QuestionBankPage />)} />
-        <Route path="/training/remedial" element={r(TC, <TargetedAssignPage key="remedial" kind="remedial" />)} />
-        <Route path="/training/awareness" element={r(TC, <TargetedAssignPage key="awareness" kind="awareness" />)} />
+        <Route path="/training/targeted" element={r(TC, <TargetedAssignPage />)} />
+        {/* Older addresses, still used by notifications, test results, and investigations */}
+        <Route path="/training/remedial" element={<ToTargeted type="remedial" />} />
+        <Route path="/training/awareness" element={<ToTargeted type="awareness" />} />
         <Route path="/training/reports" element={r(TC, <ComplianceReportPage />)} />
 
         {/* Phishing tests */}

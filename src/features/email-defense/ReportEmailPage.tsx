@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
+import { HOME } from '../../components/layout/nav'
 import { isApiError, useApi } from '../../api'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
@@ -61,7 +62,7 @@ export default function ReportEmailPage() {
   if (done)
     return (
       <>
-        <PageHeader title="Report Suspicious Email" uc="UC15" />
+        <PageHeader title="Report Suspicious Email" />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -70,7 +71,7 @@ export default function ReportEmailPage() {
               <StatusBadge status="Pending Review" />
             </div>
             <div className="mt-6 flex gap-3">
-              <Button onClick={() => nav('/home')}>Done</Button>
+              <Button onClick={() => nav(HOME[me.role])}>Done</Button>
               <LinkButton to="/my-reports" variant="secondary">
                 View My Reports
               </LinkButton>
@@ -83,7 +84,7 @@ export default function ReportEmailPage() {
   const next = (to: number) => setStep((s) => Math.max(s, to))
   return (
     <>
-      <PageHeader title="Report Suspicious Email" uc="UC15" subtitle="Send an email you think is phishing to the Cybersecurity team for review." />
+      <PageHeader title="Report Suspicious Email" subtitle="Send an email you think is phishing to the Cybersecurity team for review." />
       <Steps steps={['Sender', 'Subject', 'Header and body', 'Submit']} current={step} done={(i) => (i === 0 ? !errors.sender : i === 1 ? !errors.subject : i === 2 ? !errors.content : false)} />
       <Card>
         <form onSubmit={submit} noValidate className="max-w-2xl">

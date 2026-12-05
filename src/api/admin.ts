@@ -96,7 +96,7 @@ export const admin = {
   recordAuditExport: defineAction<RecordAuditExportArgs>({
     mock: (ctx, a) => {
       const me = requireMe(ctx)
-      ctx.mutate((s) => pushAudit(s, me, 'Audit Export', a.fileName, { newValue: `${a.count} entries` }))
+      ctx.mutate((s) => pushAudit(s, me, 'Audit Export', a.fileName, { newValue: `${a.count} record(s)` }))
     },
     backend: async (a) => {
       await apiFetch('POST', '/api/admin/audit/export', a)

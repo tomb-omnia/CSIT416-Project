@@ -228,6 +228,8 @@ const simEmails = (): SimEmail[] => [
 
 function reports(): Report[] {
   return [
+    // Oldest in the queue, from a domain that is not blocked yet: classify, block, and purge all work on it.
+    { kind: 'email', id: '40318655', reporter: 'imensah', sender: 'security@account-verify-portal.com', subject: 'Verify your account before it is suspended', content: 'From: Account Security <security@account-verify-portal.com>\nSubject: Verify your account before it is suspended\n\nWe detected a problem with your account. Verify your work email and password within 24 hours at http://account-verify-portal.com/login or access will be suspended.', submittedAt: daysAgo(7), status: 'Pending Review', scan: 'Suspicious' },
     { kind: 'email', id: '40318822', reporter: 'bfinch', sender: 'support@rnicrosoft-support.net', subject: 'Password expires today', content: 'Received: from mail.rnicrosoft-support.net\nFrom: Microsoft 365 <no-reply@rnicrosoft-support.net>\nSubject: Password expires today\n\nYour password expires today. Keep your current password by signing in at http://rnicrosoft-support.net/keep', submittedAt: daysAgo(6), status: 'Pending Review', scan: 'Malicious' },
     { kind: 'email', id: '40318907', reporter: 'ctorres', sender: 'hr-benefits@montclair-edu.co', subject: 'Open enrollment: confirm your benefits', content: 'From: HR Benefits <hr-benefits@montclair-edu.co>\nSubject: Open enrollment: confirm your benefits\n\nConfirm your benefits selections before Friday at http://montclair-edu.co/benefits or coverage will lapse.', submittedAt: daysAgo(5), status: 'Pending Review', scan: 'Malicious' },
     { kind: 'email', id: '40319015', reporter: 'dyamamoto', sender: 'deals@shopping-weekly.com', subject: 'This week only: 70% off electronics', content: 'From: Shopping Weekly <deals@shopping-weekly.com>\nSubject: This week only: 70% off electronics\n\nHuge savings on laptops and headphones. Click to see deals. Unsubscribe at the bottom.', submittedAt: daysAgo(4), status: 'Pending Review', scan: 'Clean' },
@@ -259,6 +261,7 @@ function mailbox(): MailboxEmail[] {
     m('M4', 'billing@docs-share-portal.info', 'Shared document: Q3 budget.xlsx', 1, ['jmorales@montclair.edu', 'bfinch@montclair.edu', 'eokoro@montclair.edu', 'dyamamoto@montclair.edu', 'ctorres@montclair.edu']),
     m('M5', 'ceo.office@gmail-mail.co', 'Quick favor - are you at your desk?', 2, ['hsato@montclair.edu', 'ctorres@montclair.edu']),
     m('M6', 'deals@shopping-weekly.com', 'This week only: 70% off electronics', 4, ['dyamamoto@montclair.edu', 'glindqvist@montclair.edu', 'imensah@montclair.edu']),
+    m('M8', 'security@account-verify-portal.com', 'Verify your account before it is suspended', 7, ['imensah@montclair.edu', 'bfinch@montclair.edu', 'hsato@montclair.edu', 'glindqvist@montclair.edu']),
     m('M7', 'alerts@usps-redelivery-fee.top', 'Package delivery failed', 9, ['jmorales@montclair.edu', 'imensah@montclair.edu']),
   ]
 }

@@ -60,7 +60,6 @@ export function InvestigationListPage() {
     <>
       <PageHeader
         title="Investigations"
-        uc="UC27"
         subtitle="Phishing incident cases linking reports, indicators, and response actions."
         actions={
           <LinkButton to="/security/investigations/new">
@@ -116,7 +115,7 @@ export function NewInvestigationPage() {
   }
   return (
     <>
-      <PageHeader title="New Investigation" uc="UC27" back={{ to: '/security/investigations', label: 'Investigations' }} />
+      <PageHeader title="New Investigation" back={{ to: '/security/investigations', label: 'Investigations' }} />
       <Card>
         <div className="max-w-2xl">
           {rep && <Banner tone="info" className="mb-5" title={`Linked report: ${rep.id} (${reportType(rep)})`} />}
@@ -226,7 +225,7 @@ export function InvestigationCasePage() {
   const section = 'mb-6'
   return (
     <>
-      <PageHeader title={`${c.id}: ${c.title}`} uc="UC27" back={{ to: '/security/investigations', label: 'Investigations' }} subtitle={`Opened ${fmtDateTime(c.openedAt)} · Assigned to ${c.assignedTo}`} actions={<><SeverityChip severity={c.severity} /><StatusBadge status={c.status} /></>} />
+      <PageHeader title={`${c.id}: ${c.title}`} back={{ to: '/security/investigations', label: 'Investigations' }} subtitle={`Opened ${fmtDateTime(c.openedAt)} · Assigned to ${c.assignedTo}`} actions={<><SeverityChip severity={c.severity} /><StatusBadge status={c.status} /></>} />
       <LoadGate what="incident details">
       {closed && <Banner tone="success" className="mb-6" title="Investigation closed">{c.resolution}</Banner>}
       {!closed && missing.length > 0 && (

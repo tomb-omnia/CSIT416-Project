@@ -19,5 +19,5 @@ export function testStats(res: TestResult[]): TestStats {
 
 export function testSummaryText({ n, counts, failRate, failed }: TestStats): string {
   const pct = (v: number) => Math.round((v / Math.max(1, n)) * 100)
-  return `${n} users received the test. ${counts.opened} opened it (${pct(counts.opened)}%), ${counts.clicked} clicked the link (failure rate ${failRate}%), and ${counts.reported} reported it (${pct(counts.reported)}%). ${failed.length ? `Users needing additional training: ${failed.join(', ')}.` : 'No users failed the test.'}`
+  return `${n} user(s) received the test. ${counts.opened} opened it (${pct(counts.opened)}%), ${counts.clicked} clicked the link (failure rate ${failRate}%), and ${counts.reported} reported it (${pct(counts.reported)}%). ${failed.length ? `Users needing additional training: ${failed.join(', ')}.` : 'No users failed the test.'}`
 }

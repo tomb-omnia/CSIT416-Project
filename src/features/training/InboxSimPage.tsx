@@ -62,7 +62,7 @@ export default function InboxSimPage() {
   if (stage === 'intro')
     return (
       <>
-        <PageHeader title="Inbox Analysis Simulation" uc="UC13" back={{ to: '/my-training', label: 'My Training' }} />
+        <PageHeader title="Inbox Analysis Simulation" back={{ to: '/my-training', label: 'My Training' }} />
         <Card>
           <div className="max-w-2xl space-y-3">
             <p>You will see a simulated inbox with {emails.length} emails. Open each one and decide whether it is <strong>Phishing</strong> or <strong>Legitimate</strong>.</p>
@@ -96,7 +96,7 @@ export default function InboxSimPage() {
     const pass = score >= PASS
     return (
       <>
-        <PageHeader title="Simulation results" uc="UC13" />
+        <PageHeader title="Simulation results" />
         <Card>
           <div className={`text-center text-4xl font-bold ${pass ? 'text-green-700' : 'text-red-700'}`}>{score}%</div>
           <p className="mt-1 text-center text-slate-600">
@@ -138,7 +138,6 @@ export default function InboxSimPage() {
     <>
       <PageHeader
         title="Inbox Analysis Simulation"
-        uc="UC13"
         subtitle={`${answered} of ${emails.length} classified`}
         actions={
           <>

@@ -22,7 +22,7 @@ export function PendingArticlesPage() {
   const rows = state.articles.filter((a) => a.status === 'Pending Review')
   return (
     <>
-      <PageHeader title="Pending Articles" uc="UC7" subtitle="Knowledge Base submissions waiting for review, oldest first." />
+      <PageHeader title="Pending Articles" subtitle="Knowledge Base submissions waiting for review, oldest first." />
       <DataTable
         rows={rows}
         rowKey={(a) => a.id}
@@ -105,7 +105,7 @@ export function ReviewArticlePage() {
 
   return (
     <>
-      <PageHeader title={`Review: ${a.title}`} uc="UC7" back={back} subtitle={`${a.category} · Submitted by ${a.author} on ${fmtDate(a.submittedAt)}`} />
+      <PageHeader title={`Review: ${a.title}`} back={back} subtitle={`${a.category} · Submitted by ${a.author} on ${fmtDate(a.submittedAt)}`} />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card title={mode === 'revise' ? 'Annotate the article' : 'Article as users will see it'}>
           {mode === 'revise' ? (

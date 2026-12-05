@@ -83,7 +83,6 @@ export function BulletinsPage() {
     <>
       <PageHeader
         title="Bulletins"
-        uc="UC25"
         subtitle="Short, urgent alerts about active phishing and scam campaigns."
         actions={
           <>
@@ -216,7 +215,7 @@ export function NewBulletinPage() {
 
   return (
     <>
-      <PageHeader title={existing ? 'Edit Draft Bulletin' : 'Publish Bulletin'} uc="UC25" back={{ to: '/bulletins', label: 'Bulletins' }} subtitle="A short, urgent alert about an active campaign targeting the organization." actions={<Button variant="secondary" onClick={() => setPreview((p) => !p)}>{preview ? <><PenSquare className="h-4 w-4" /> Edit</> : <><Eye className="h-4 w-4" /> Preview</>}</Button>} />
+      <PageHeader title={existing ? 'Edit Draft Bulletin' : 'Publish Bulletin'} back={{ to: '/bulletins', label: 'Bulletins' }} subtitle="A short, urgent alert about an active campaign targeting the organization." actions={<Button variant="secondary" onClick={() => setPreview((p) => !p)}>{preview ? <><PenSquare className="h-4 w-4" /> Edit</> : <><Eye className="h-4 w-4" /> Preview</>}</Button>} />
       <LoadGate what="bulletin creation form">
       {kase && <Banner tone="info" className="mb-4" title={`Prefilled from investigation ${kase.id}`} />}
       {preview ? (

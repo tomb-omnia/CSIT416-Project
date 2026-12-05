@@ -28,7 +28,6 @@ export function PhishingTestListPage() {
     <>
       <PageHeader
         title="Phishing Tests"
-        uc="UC21"
         subtitle="Simulated phishing emails that measure and improve security awareness."
         actions={
           me.role === 'officer' && (
@@ -123,13 +122,13 @@ export function CreatePhishingTestPage() {
       setConfirm(false)
     }
     if (created.status === 'Draft') return setDialog('draft')
-    toast(v.mode === 'now' ? `${created.recipients} recipients have received the test.` : `Phishing test created. ${created.recipients} recipients will receive the test.`)
+    toast(v.mode === 'now' ? `${created.recipients} recipient(s) have received the test.` : `Phishing test created. ${created.recipients} recipient(s) will receive the test.`)
     nav('/phishing-tests')
   }
 
   return (
     <>
-      <PageHeader title="Create Phishing Test" uc="UC21" back={{ to: '/phishing-tests', label: 'Phishing Tests' }} />
+      <PageHeader title="Create Phishing Test" back={{ to: '/phishing-tests', label: 'Phishing Tests' }} />
       <Steps steps={['Name', 'Template', 'Subject', 'Recipients', 'Send time']} current={Math.min(reached, 4)} />
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <Card>
@@ -268,7 +267,6 @@ export function AwarenessLandingPage() {
             </LinkButton>
           </div>
         </div>
-        <p className="mt-4 text-center text-xs text-slate-500">Prototype: this click would be recorded against test {testId}.</p>
       </div>
     </div>
   )

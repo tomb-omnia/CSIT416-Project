@@ -18,7 +18,7 @@ test('UC21 send now: active members only, results created, sequential id, audit'
   assert.equal(r.json.recipients, 2)
   const t = (await state(AS.officer)).tests.find((x) => x.id === 'PT-304')
   assert.deepEqual(t?.results.map((x) => x.username).sort(), ['bfinch', 'jmorales'])
-  assert.equal(count("audit_log WHERE event_type = 'Phishing Test Created' AND target = 'Finance Quota Test' AND new_value = 'Sent, 2 recipients'"), 1)
+  assert.equal(count("audit_log WHERE event_type = 'Phishing Test Created' AND target = 'Finance Quota Test' AND new_value = 'Sent, 2 recipient(s)'"), 1)
 })
 
 test('UC21 duplicate name (case-insensitive), no active users, schedule and draft alternates', async () => {

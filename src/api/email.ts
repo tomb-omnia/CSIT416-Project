@@ -6,6 +6,7 @@ import { ApiError, apiFetch } from './client'
 import type { Created } from './contracts/common'
 import { EMAIL_MESSAGES, type BlockDomainArgs, type ClassifyEmailArgs, type OpenForClassifyArgs, type SubmitEmailReportArgs, type UnblockDomainArgs } from './contracts/email'
 import { emailReportDupKey } from '../lib/dedupe'
+import { mailboxEntryForReport } from '../lib/purge'
 import { reportId } from '../lib/ids'
 import { nowIso } from '../lib/dates'
 import * as V from '../lib/validators'
@@ -28,6 +29,8 @@ export const email = {
       const officers = s.users.filter((u) => u.role === 'officer').map((u) => u.username)
       ctx.mutate((d) => {
         d.reports.push(report)
+        const mail = mailboxEntryForReport(d.mailbox, report, me.email)
+        if (mail) d.mailbox.push(mail)
         if (a.notify !== false) pushNotification(d, officers, `New reported email ${id} is pending review.`, '/security/reports')
       })
       return { id }

@@ -155,7 +155,7 @@ export function ArticleEditorPage() {
 
   return (
     <>
-      <PageHeader title={existing ? 'Edit Article' : 'Write Article'} uc="UC26" back={{ to: '/kb/my-articles', label: 'My Articles' }} subtitle="Submitted articles are reviewed by a Cybersecurity Officer before publishing." />
+      <PageHeader title={existing ? 'Edit Article' : 'Write Article'} back={{ to: '/kb/my-articles', label: 'My Articles' }} subtitle="Submitted articles are reviewed by a Cybersecurity Officer before publishing." />
       {existing?.status === 'Awaiting Revision' && existing.review && (
         <Card className="mb-6 border-yellow-300" title="Reviewer requested revisions">
           <p className="mb-3 text-sm">
@@ -269,7 +269,7 @@ export function MyArticlesPage() {
   const mine = state.articles.filter((a) => a.author === me.username)
   return (
     <>
-      <PageHeader title="My Articles" uc="UC26" subtitle="Knowledge Base articles you have written." actions={<LinkButton to="/kb/new"><PenSquare className="h-4 w-4" /> Write Article</LinkButton>} />
+      <PageHeader title="My Articles" subtitle="Knowledge Base articles you have written." actions={<LinkButton to="/kb/new"><PenSquare className="h-4 w-4" /> Write Article</LinkButton>} />
       <DataTable
         rows={mine}
         rowKey={(a) => a.id}

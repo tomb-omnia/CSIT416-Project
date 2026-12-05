@@ -55,7 +55,7 @@ export default function CreateModulePage() {
   if (created)
     return (
       <>
-        <PageHeader title="Create Training Module" uc="UC8" />
+        <PageHeader title="Create Training Module" />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
@@ -70,7 +70,7 @@ export default function CreateModulePage() {
 
   return (
     <>
-      <PageHeader title="Create Training Module" uc="UC8" back={{ to: '/training/manage', label: 'Training Management' }} />
+      <PageHeader title="Create Training Module" back={{ to: '/training/manage', label: 'Training Management' }} />
       <Card>
         <div className="max-w-3xl">
           <TextField name="title" label="Module title" value={v.title} onChange={(e) => form.set('title', e.target.value)} status={form.status('title', errors.title)} base={REQ.moduleTitle} error={errors.title} counter={{ value: v.title.length, max: 100 }} />

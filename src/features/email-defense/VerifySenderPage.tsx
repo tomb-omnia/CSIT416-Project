@@ -64,7 +64,7 @@ export function VerifySenderPage() {
   const t = result ? toneOf(result.result) : null
   return (
     <>
-      <PageHeader title="Verify Email Sender" uc="UC31" subtitle="Check whether a sender's address shows signs of phishing." />
+      <PageHeader title="Verify Email Sender" subtitle="Check whether a sender's address shows signs of phishing." />
       <Card>
         <form onSubmit={verify} noValidate className="max-w-2xl">
           <TextField name="email" label="Sender's email address" placeholder="name@domain.com" value={form.values.email} onChange={(e) => form.set('email', e.target.value)} status={form.status('email', err)} base={REQ.verifyEmail} error={err} disabled={busy} />
@@ -89,9 +89,6 @@ export function VerifySenderPage() {
             </Button>
           </div>
         )}
-        <p className="mt-6 text-xs text-slate-500">
-          Demo tips: blocklisted domains are Known Malicious; lookalikes (paypa1, rnicrosoft) and missing domains (anything.invalid) are Suspicious; *.xyz and free webmail are Unable to Verify.
-        </p>
       </Card>
       <SlowDialog open={slow} text="Verifying Email Sender Please Wait…" />
       <Dialog
@@ -128,7 +125,7 @@ export function VerificationHistoryPage() {
   const rows = state.verifications.filter((s) => s.username === me.username)
   return (
     <>
-      <PageHeader title="Verification History" subtitle="Senders you have verified (UC31)." />
+      <PageHeader title="Verification History" subtitle="Senders you have verified." />
       <DataTable
         rows={rows}
         rowKey={(r) => r.id}

@@ -1,4 +1,4 @@
-// UC22 Assign Remedial Training and UC23 Assign Security Awareness Training (shared flow).
+// UC22 Assign Remedial Training and UC23 Assign Security Awareness Training: one page with a type switch.
 
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -16,18 +16,20 @@ import * as V from '../../lib/validators'
 import { fmtDate, toDateInput } from '../../lib/dates'
 import type { ModuleKind } from '../../store/types'
 
-const COPY: Record<'remedial' | 'awareness', { title: string; uc: string; success: string }> = {
-  remedial: { title: 'Assign Remedial Training', uc: 'UC22', success: 'Remedial Training Successfully Assigned.' },
+type TargetedKind = Extract<ModuleKind, 'remedial' | 'awareness'>
+
+const TYPES: Record<TargetedKind, { label: string; hint: string; success: string }> = {
+  remedial: { label: 'Remedial', hint: 'Follow up after a failed phishing test.', success: 'Remedial Training Successfully Assigned.' },
   // ASSUMPTION: UC23 gives no success text; mirror UC22.
-  awareness: { title: 'Assign Security Awareness Training', uc: 'UC23', success: 'Security Awareness Training Successfully Assigned.' },
+  awareness: { label: 'Security Awareness', hint: 'Routine training for staff and teams.', success: 'Security Awareness Training Successfully Assigned.' },
 }
 
-export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind, 'remedial' | 'awareness'> }) {
+export default function TargetedAssignPage() {
   const { state, simulate } = useDemo()
   const api = useApi()
   const nav = useNavigate()
-  const [params] = useSearchParams()
-  const copy = COPY[kind]
+  const [params, setParams] = useSearchParams()
+  const kind: TargetedKind = params.get('type') === 'awareness' ? 'awareness' : 'remedial'
   const pre = (params.get('users') ?? '').split(',').filter((u) => state.users.some((x) => x.username === u))
   const [users, setUsers] = useState<string[]>(pre)
   const [focus, setFocus] = useState<string | null>(pre[0] ?? null)
@@ -37,10 +39,27 @@ export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind,
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<string | null>(null)
-  const [done, setDone] = useState<{ count: number; notified: boolean } | null>(null)
+  const [done, setDone] = useState<{ count: number; notified: boolean; success: string } | null>(null)
   const [q, setQ] = useState('')
 
   const modules = state.modules.filter((m) => m.kind === kind && m.available)
+  // Changing type (switch or address) keeps the selected users but goes back to choosing a module.
+  const [shownKind, setShownKind] = useState(kind)
+  if (shownKind !== kind) {
+    setShownKind(kind)
+    setModuleId('')
+    setStep(Math.min(step, 1))
+    setErr(null)
+  }
+  const switchType = (type: TargetedKind) => {
+    setParams(
+      (p) => {
+        p.set('type', type)
+        return p
+      },
+      { replace: true },
+    )
+  }
   const general = state.users.filter((u) => u.role === 'general')
   const lastTest = (u: string) => {
     const t = state.tests.find((x) => x.status === 'Sent' && x.results.some((r) => r.username === u))
@@ -70,7 +89,7 @@ export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind,
     try {
       // The data layer skips inactive and already-assigned users again, in case they changed meanwhile.
       const { assigned } = await api.training.assign({ flow: kind, moduleId, usernames: eligible, deadline: deadline ? new Date(`${deadline}T23:59:00`).toISOString() : null, notify: notified })
-      setDone({ count: assigned.length, notified })
+      setDone({ count: assigned.length, notified, success: TYPES[kind].success })
     } catch {
       setDialog('The assignment could not be saved. Please try again.')
     } finally {
@@ -81,11 +100,11 @@ export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind,
   if (done)
     return (
       <>
-        <PageHeader title={copy.title} uc={copy.uc} />
+        <PageHeader title="Targeted Training" />
         <Card>
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
-            <p className="mt-3 text-lg font-semibold text-green-800">{copy.success}</p>
+            <p className="mt-3 text-lg font-semibold text-green-800">{done.success}</p>
             <p className="text-slate-600">{done.count} user(s) assigned {mod?.title}.</p>
             {!done.notified && <Banner tone="warning" className="mt-4" title="The assignment was saved, but the notification was unsuccessful." />}
             <Button className="mt-6" onClick={() => nav('/training/manage')}>Done</Button>
@@ -98,7 +117,15 @@ export default function TargetedAssignPage({ kind }: { kind: Extract<ModuleKind,
   const shown = general.filter((u) => !q || u.name.toLowerCase().includes(q.toLowerCase()) || u.username.includes(q.toLowerCase()))
   return (
     <>
-      <PageHeader title={copy.title} uc={copy.uc} back={{ to: '/training/manage', label: 'Training Management' }} />
+      <PageHeader title="Targeted Training" back={{ to: '/training/manage', label: 'Training Management' }} subtitle="Assign remedial or security awareness training to selected users." />
+      <div className="mb-5 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Training type">
+        {(Object.keys(TYPES) as TargetedKind[]).map((t) => (
+          <button key={t} type="button" role="radio" aria-checked={kind === t} onClick={() => switchType(t)} className={`rounded-lg border-2 px-4 py-3 text-left ${kind === t ? 'border-accent-600 bg-accent-50' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
+            <div className="font-semibold">{TYPES[t].label}</div>
+            <div className="text-sm text-slate-600">{TYPES[t].hint}</div>
+          </button>
+        ))}
+      </div>
       <Steps steps={['Users', 'Module', 'Deadline', 'Review']} current={step} />
       {err && <Banner tone="error" className="mb-4" title={err} />}
       {step === 0 && (

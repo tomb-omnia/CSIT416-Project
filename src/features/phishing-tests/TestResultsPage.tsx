@@ -25,7 +25,7 @@ export function TestResultsIndex() {
   if (sent.length === 0)
     return (
       <>
-        <PageHeader title="Phishing Test Results" uc="UC24" />
+        <PageHeader title="Phishing Test Results" />
         <EmptyState>No phishing test results are available. No tests have been completed yet.</EmptyState>
       </>
     )
@@ -61,7 +61,7 @@ export default function TestResultsPage() {
   if (!t || t.status !== 'Sent')
     return (
       <>
-        <PageHeader title="Phishing Test Results" uc="UC24" actions={picker} />
+        <PageHeader title="Phishing Test Results" actions={picker} />
         <Banner tone="error" title="Results Unavailable">Select a test that has been sent. The results for this test could not be retrieved.</Banner>
       </>
     )
@@ -100,7 +100,6 @@ export default function TestResultsPage() {
     <>
       <PageHeader
         title="Phishing Test Results"
-        uc="UC24"
         subtitle={`${t.name} · sent ${fmtDateTime(t.sendAt)} · subject "${t.subject}"`}
         actions={
           <>
