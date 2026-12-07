@@ -5,15 +5,20 @@ import './index.css'
 import App from './App'
 import { DemoStoreProvider } from './store/DemoStore'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
+import { ThemeProvider, initTheme } from './lib/theme'
+
+initTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <HashRouter>
-        <DemoStoreProvider>
-          <App />
-        </DemoStoreProvider>
-      </HashRouter>
+      <ThemeProvider>
+        <HashRouter>
+          <DemoStoreProvider>
+            <App />
+          </DemoStoreProvider>
+        </HashRouter>
+      </ThemeProvider>
     </ErrorBoundary>
   </StrictMode>,
 )
