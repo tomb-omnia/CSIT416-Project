@@ -16,6 +16,8 @@ Hints that are deliberately not shown on screen.
 
 - Password confirmation (user management): any password is accepted except `wrong`, which shows the rejection.
 - Demo Controls: the corner button or `Ctrl+Shift+D`.
+- Command palette: `Ctrl+K` (or `Cmd+K` on Mac), or the search box in the top bar. Type a page name, a role ("Switch view to..."), or "theme".
+- Theme: the sun/moon button in the top bar or on the login page switches between the immersive dark look and the classic light look. It is remembered per browser.
 
 ## Classify, block, and purge walkthrough
 

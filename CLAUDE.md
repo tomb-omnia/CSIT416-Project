@@ -467,6 +467,9 @@ Keep these as flags in `DemoStore`; feature code reads them in one helper (`simu
 - Reserve GREEN, RED, and YELLOW for their meanings in Section 5.5; do not use them as decoration.
 - Desktop first (1280 px+), but layouts should not break at tablet width.
 - Accessible basics: labels on every input, visible focus rings, dialogs trap focus and close on Escape, color is never the only signal (pair RED/GREEN with an icon or text).
+- Two themes, switchable from the top bar, the login page, or the command palette: **Immersive** (default, dark "command center" look) and **Classic** (the original light look). The choice is stored per browser (`src/lib/theme.tsx`, localStorage in try/catch). Immersive is done in `src/index.css` by remapping Tailwind color variables under `[data-theme="immersive"]`, so pages keep using the normal `slate`, `accent`, `red`, `green`, `yellow` classes and need no per-page changes. Printing always uses the classic look.
+- Immersive building blocks live in `src/components/ui/Immersive.tsx` (HeroPanel, PostureRing, StatTile with count-up, LiveFeed, spotlight hover) and `src/components/layout/CommandPalette.tsx` (Ctrl+K / Cmd+K). Feeds and gauges only show numbers derived from the store; never invent data for them.
+- Motion stays subtle and every animation is switched off under `prefers-reduced-motion`.
 - Include an About page with team credits and one quiet line: "PhishGuard runs on sample data. No real email is sent or scanned."
 
 ## 13. Working agreements for Claude

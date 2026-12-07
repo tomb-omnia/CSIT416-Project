@@ -25,3 +25,214 @@ dialog { margin: auto; }
   .no-print { display: none !important; }
   body { background: white; }
 }
+
+/* ------------------------------------------------------------------------------------------
+   Immersive theme (default). A dark "command center" look applied by remapping Tailwind's
+   color variables, so every existing page picks it up without per-page changes.
+   GREEN, RED and YELLOW keep their meanings (CLAUDE.md 5.5); only their shades change so they
+   stay readable on dark surfaces. Wrapped in "screen" so printed pages (certificates, reports)
+   always come out in the classic light look.
+   ------------------------------------------------------------------------------------------ */
+@media screen {
+  [data-theme="immersive"] {
+    color-scheme: dark;
+
+    /* Surfaces and text: light shades become dark surfaces, dark shades become light text. */
+    --color-slate-50: #131d33;
+    --color-slate-100: #1a2640;
+    --color-slate-200: #22304d;
+    --color-slate-300: #31415f;
+    --color-slate-400: #66779a;
+    --color-slate-500: #8a98b4;
+    --color-slate-600: #a4b0c7;
+    --color-slate-700: #c2cbdb;
+    --color-slate-800: #dbe2ec;
+    --color-slate-900: #f1f5fa;
+
+    /* Accent: tints become deep blue glass, solids get a little brighter. */
+    --color-accent-50: #0f1c44;
+    --color-accent-100: #15265a;
+    --color-accent-200: #22397d;
+    --color-accent-500: #6a95ff;
+    --color-accent-600: #3f72f7;
+    --color-accent-700: #2f5ff0;
+    --color-accent-800: #2550d6;
+    --color-accent-900: #1d3fa8;
+
+    /* Status tints (backgrounds and soft borders). Solid 500 to 800 shades are left alone
+       so filled buttons and dots keep white text readable. */
+    --color-red-50: #2a1018;
+    --color-red-200: #5a1c28;
+    --color-red-300: #8a2b3a;
+    --color-green-50: #0b281c;
+    --color-green-200: #14512c;
+    --color-green-300: #1c6a3f;
+    --color-yellow-50: #282008;
+    --color-yellow-200: #4b3d0e;
+    --color-yellow-300: #776214;
+
+    --pg-bg: #060a14;
+    --pg-surface: rgb(13 20 37 / 0.78);
+    --pg-surface-solid: #0d1525;
+    --pg-glow: rgb(63 114 247 / 0.35);
+  }
+
+  [data-theme="immersive"] body { background: var(--pg-bg); }
+
+  /* Text-only overrides for shades that are also used as solid button fills. */
+  [data-theme="immersive"] :is(.text-accent-700, .text-accent-800, .text-accent-900) { color: #9bb8ff; }
+  [data-theme="immersive"] .hover\:text-accent-700:hover,
+  [data-theme="immersive"] .group:hover .group-hover\:text-accent-700 { color: #b9ceff; }
+  [data-theme="immersive"] :is(.text-red-600, .text-red-700) { color: #f87171; }
+  [data-theme="immersive"] .text-red-800 { color: #fca5a5; }
+  [data-theme="immersive"] :is(.text-green-600, .text-green-700) { color: #4ade80; }
+  [data-theme="immersive"] .text-green-800 { color: #86efac; }
+  [data-theme="immersive"] :is(.text-yellow-600, .text-yellow-700, .text-yellow-800) { color: #facc15; }
+  [data-theme="immersive"] :is(.text-yellow-900, .text-yellow-950) { color: #fde68a; }
+
+  /* White surfaces become translucent glass panels. */
+  [data-theme="immersive"] .bg-white { background-color: var(--pg-surface); }
+  [data-theme="immersive"] dialog.bg-white { background-color: var(--pg-surface-solid); }
+  [data-theme="immersive"] .to-white { --tw-gradient-to: var(--pg-bg); }
+  [data-theme="immersive"] .bg-slate-900 { background-color: #020617; }
+  [data-theme="immersive"] section.bg-white {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 18px 40px -24px rgb(0 0 0 / 0.8);
+  }
+  [data-theme="immersive"] dialog::backdrop { background: rgb(2 6 23 / 0.7); backdrop-filter: blur(4px); }
+  [data-theme="immersive"] ::selection { background: rgb(63 114 247 / 0.45); color: #fff; }
+
+  [data-theme="immersive"] * { scrollbar-color: #2a3858 transparent; }
+}
+
+/* ------------------------------------------------------------------------------------------
+   Shared immersive building blocks (used by both themes; classic keeps them subtle).
+   ------------------------------------------------------------------------------------------ */
+
+/* Frosted bars for the top bar and sidebar. */
+.pg-glass { background-color: rgb(255 255 255 / 0.92); backdrop-filter: blur(12px); }
+@media screen {
+  [data-theme="immersive"] .pg-glass { background-color: rgb(8 13 26 / 0.72); }
+}
+
+/* Ambient background: drifting glow fields and a faint grid. Immersive theme only. */
+.pg-ambient { display: none; }
+@media screen {
+  [data-theme="immersive"] .pg-ambient {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+}
+.pg-ambient__grid {
+  position: absolute;
+  inset: -40px;
+  background-image:
+    linear-gradient(rgb(106 149 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(106 149 255 / 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 80%);
+  animation: pg-grid-pan 30s linear infinite;
+}
+.pg-ambient__orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  opacity: 0.55;
+  animation: pg-drift 26s ease-in-out infinite alternate;
+}
+.pg-ambient__orb--a { width: 520px; height: 520px; top: -160px; left: 12%; background: rgb(47 95 240 / 0.45); }
+.pg-ambient__orb--b { width: 440px; height: 440px; top: 30%; right: -120px; background: rgb(99 102 241 / 0.3); animation-duration: 32s; }
+.pg-ambient__orb--c { width: 380px; height: 380px; bottom: -160px; left: 35%; background: rgb(14 116 144 / 0.25); animation-duration: 38s; }
+
+/* Keeps app content above the ambient layer. */
+.pg-content { position: relative; z-index: 1; }
+
+/* Page entrance on every route change. */
+.pg-page-enter { animation: pg-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* Staggered entrance for grids of tiles and stats. Each child sets --i. */
+.pg-stagger > * { animation: pg-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+
+/* Cursor-following spotlight on interactive cards. --mx / --my are set on mousemove. */
+.pg-spotlight { position: relative; overflow: hidden; isolation: isolate; }
+.pg-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(59 111 246 / 0.12), transparent 70%);
+}
+.pg-spotlight:hover::before { opacity: 1; }
+@media screen {
+  [data-theme="immersive"] .pg-spotlight::before {
+    background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgb(106 149 255 / 0.18), transparent 70%);
+  }
+  [data-theme="immersive"] .pg-spotlight:hover {
+    border-color: rgb(106 149 255 / 0.55);
+    box-shadow: 0 0 0 1px rgb(106 149 255 / 0.15), 0 18px 40px -18px var(--pg-glow);
+  }
+}
+.pg-lift { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+.pg-lift:hover { transform: translateY(-2px); }
+
+/* Hero panel at the top of each dashboard. */
+.pg-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid var(--color-slate-200);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(59 111 246 / 0.12), transparent 55%),
+    linear-gradient(135deg, #ffffff, #f4f7ff);
+}
+@media screen {
+  [data-theme="immersive"] .pg-hero {
+    border-color: rgb(106 149 255 / 0.22);
+    background:
+      radial-gradient(120% 160% at 0% 0%, rgb(63 114 247 / 0.32), transparent 55%),
+      radial-gradient(90% 120% at 100% 100%, rgb(99 102 241 / 0.18), transparent 60%),
+      linear-gradient(135deg, rgb(13 21 40 / 0.92), rgb(8 13 26 / 0.92));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 30px 60px -30px rgb(0 0 0 / 0.9);
+  }
+}
+.pg-hero__scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(106 149 255 / 0.12), transparent);
+  width: 40%;
+  animation: pg-scan 6s ease-in-out infinite;
+}
+
+/* Ring gauge sweep. */
+.pg-ring { transition: stroke-dashoffset 1.2s cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+/* "Live" indicator dot. */
+.pg-live { position: relative; display: inline-flex; height: 0.5rem; width: 0.5rem; }
+.pg-live::before, .pg-live::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; background: var(--color-accent-500); }
+.pg-live::before { animation: pg-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+/* Feed rows slide in one after another. */
+.pg-feed > li { animation: pg-slide 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+
+/* Auth screen constellation canvas. */
+.pg-constellation { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+@keyframes pg-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes pg-slide { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes pg-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(60px, 40px, 0) scale(1.15); } }
+@keyframes pg-grid-pan { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(40px, 40px, 0); } }
+@keyframes pg-scan { 0% { transform: translateX(-120%); } 60%, 100% { transform: translateX(320%); } }
+@keyframes pg-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-page-enter, .pg-stagger > *, .pg-feed > li { animation: none; }
+  .pg-ambient__orb, .pg-ambient__grid, .pg-hero__scan, .pg-live::before { animation: none; }
+  .pg-lift:hover { transform: none; }
+  .pg-ring { transition: none; }
+}

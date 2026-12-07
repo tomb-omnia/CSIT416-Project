@@ -1,9 +1,10 @@
 // User Dashboard (General User landing page).
 
 import { Link } from 'react-router-dom'
-import { HeartPulse, Link2, Mail, Paperclip, Phone, UserCheck, Megaphone } from 'lucide-react'
+import { HeartPulse, Link2, Mail, Paperclip, Phone, UserCheck, Megaphone, ShieldCheck, GraduationCap } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
-import { Card, PageHeader, TileGrid } from '../../components/ui/Card'
+import { Card, TileGrid } from '../../components/ui/Card'
+import { HeroPanel, LiveClock, LiveFeed, PostureRing, greeting, timeAgo, type FeedItem } from '../../components/ui/Immersive'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Banner } from '../../components/ui/Banner'
 import { fmtDate, fmtDateTime, isPastDeadline } from '../../lib/dates'
@@ -16,6 +17,44 @@ export default function UserDashboard() {
   const assigned = state.assignments.filter((a) => a.username === me.username && a.status !== 'Completed')
   const notes = state.notifications.filter((n) => n.to === me.username).slice(0, 4)
   const pendingAck = state.advisories.filter((a) => a.status === 'Published' && a.requireAck && !a.acks.includes(me.username))
+  const allMine = state.assignments.filter((a) => a.username === me.username)
+  const completed = allMine.filter((a) => a.status === 'Completed').length
+  const progress = allMine.length === 0 ? 100 : Math.round((completed / allMine.length) * 100)
+  const myReports = state.reports.filter((r) => r.reporter === me.username)
+  const myScans = state.scans.filter((s) => s.username === me.username)
+
+  const activity: FeedItem[] = [
+    ...myReports.map((r) => ({
+      at: r.submittedAt,
+      item: { id: `r-${r.id}`, icon: r.kind === 'email' ? Mail : Phone, text: r.kind === 'email' ? `Reported email: ${r.subject}` : `Reported ${r.incidentType.toLowerCase()}`, meta: `${r.status} · ${timeAgo(r.submittedAt)}`, to: '/my-reports' },
+    })),
+    ...myScans.map((s) => ({
+      at: s.at,
+      item: {
+        id: `s-${s.id}`,
+        icon: s.kind === 'Link' ? Link2 : Paperclip,
+        text: `${s.kind} scan: ${s.target}`,
+        meta: `${s.verdict} · ${timeAgo(s.at)}`,
+        to: '/scan-history',
+        tone: s.verdict === 'Malicious' ? ('red' as const) : s.verdict === 'Safe' ? ('green' as const) : ('yellow' as const),
+      },
+    })),
+    ...state.verifications
+      .filter((v) => v.username === me.username)
+      .map((v) => ({
+        at: v.at,
+        item: {
+          id: `v-${v.id}`,
+          icon: UserCheck,
+          text: `Sender check: ${v.email}`,
+          meta: `${v.result} · ${timeAgo(v.at)}`,
+          tone: v.result === 'No Known threats detected' ? ('green' as const) : v.result === 'Unable to Verify' ? ('yellow' as const) : ('red' as const),
+        },
+      })),
+  ]
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+    .slice(0, 5)
+    .map((x) => x.item)
 
   return (
     <>
@@ -23,7 +62,24 @@ export default function UserDashboard() {
       {pendingAck.map((a) => (
         <Banner key={a.id} tone="info" className="mb-4" title={`Advisory requires your acknowledgment: ${a.title}`} action={<Link to={`/advisories/${a.id}`} className="whitespace-nowrap text-sm font-medium underline">Open advisory</Link>} />
       ))}
-      <PageHeader title={`Welcome back, ${me.name.split(' ')[0]}`} subtitle="Your training, reports, and quick security tools." />
+      <HeroPanel
+        eyebrow={<>Personal security center · <LiveClock /></>}
+        title={`${greeting()}, ${me.name.split(' ')[0]}`}
+        subtitle="Your training, reports, and quick security tools."
+        aside={<PostureRing value={progress} label="Training progress" caption={`${completed} of ${allMine.length} assigned module(s) completed.`} />}
+      >
+        <div className="flex flex-wrap gap-3 text-sm">
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-700">
+            <ShieldCheck className="h-4 w-4 text-accent-700" aria-hidden /> {myReports.length} report(s) submitted
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-700">
+            <Link2 className="h-4 w-4 text-accent-700" aria-hidden /> {myScans.length} scan(s) run
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-700">
+            <GraduationCap className="h-4 w-4 text-accent-700" aria-hidden /> {assigned.length} training(s) outstanding
+          </span>
+        </div>
+      </HeroPanel>
 
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Quick actions</h2>
       <TileGrid
@@ -37,7 +93,7 @@ export default function UserDashboard() {
         ]}
       />
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-3">
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Assigned training" actions={<LinkButton to="/my-training" variant="ghost">View all</LinkButton>}>
           {assigned.length === 0 ? (
             <p className="text-slate-500">You have no outstanding training. Nice work.</p>
@@ -63,6 +119,8 @@ export default function UserDashboard() {
             </ul>
           )}
         </Card>
+        <div className="space-y-6">
+        <LiveFeed title="Your recent activity" items={activity} empty="Reports and scans you run will show up here." />
         <Card title="Recent notifications" actions={<LinkButton to="/notifications" variant="ghost">All</LinkButton>}>
           {notes.length === 0 ? (
             <p className="text-slate-500">No notifications.</p>
@@ -77,6 +135,7 @@ export default function UserDashboard() {
             </ul>
           )}
         </Card>
+        </div>
       </div>
       <div className="mt-6 text-sm text-slate-600">
         <Megaphone className="mr-1 inline h-4 w-4" aria-hidden /> See all <Link to="/bulletins" className="text-accent-700 underline">bulletins</Link> and{' '}

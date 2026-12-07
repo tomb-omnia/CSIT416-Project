@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Check, ChevronDown, LogOut, Menu, ShieldCheck, X } from 'lucide-react'
+import { Bell, Check, ChevronDown, LogOut, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react'
 import { useDemo } from '../../store/DemoStore'
 import { useApi } from '../../api'
 import { ROLE_LABEL, type Role } from '../../store/types'
@@ -12,15 +12,44 @@ import { DemoControls } from './DemoControls'
 import { Toasts } from '../ui/Banner'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { useDismiss } from '../ui/useDismiss'
+import { useTheme } from '../../lib/theme'
+import { CommandPalette, useCommandPaletteHotkey } from './CommandPalette'
 
 export function Logo({ to = '/' }: { to?: string }) {
   return (
     <Link to={to} className="flex items-center gap-2 font-semibold text-slate-900">
-      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-accent-700 text-white">
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent-500 to-accent-800 text-white shadow-[0_0_18px_-2px_rgb(59_111_246/0.7)]">
         <ShieldCheck className="h-5 w-5" aria-hidden />
       </span>
       <span className="text-lg">PhishGuard</span>
     </Link>
+  )
+}
+
+/** Drifting glow fields and grid behind the app. Shown only in the immersive theme (index.css). */
+export function Ambient() {
+  return (
+    <div className="pg-ambient no-print" aria-hidden>
+      <div className="pg-ambient__grid" />
+      <div className="pg-ambient__orb pg-ambient__orb--a" />
+      <div className="pg-ambient__orb pg-ambient__orb--b" />
+      <div className="pg-ambient__orb pg-ambient__orb--c" />
+    </div>
+  )
+}
+
+export function ThemeToggle({ className = '' }: { className?: string }) {
+  const { theme, toggleTheme } = useTheme()
+  const immersive = theme === 'immersive'
+  return (
+    <button
+      onClick={toggleTheme}
+      className={`rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 ${className}`}
+      aria-label={immersive ? 'Switch to classic light theme' : 'Switch to immersive dark theme'}
+      title={immersive ? 'Classic light theme' : 'Immersive dark theme'}
+    >
+      {immersive ? <Sun className="h-5 w-5" aria-hidden /> : <Moon className="h-5 w-5" aria-hidden />}
+    </button>
   )
 }
 
@@ -154,7 +183,7 @@ function Sidebar({ role, onNavigate }: { role: Role; onNavigate?: () => void }) 
                   to={it.to}
                   end={it.end}
                   onClick={onNavigate}
-                  className={({ isActive }) => `flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm ${isActive ? 'bg-accent-50 font-semibold text-accent-800' : 'text-slate-700 hover:bg-slate-100'}`}
+                  className={({ isActive }) => `relative flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors ${isActive ? 'bg-accent-50 font-semibold text-accent-800 before:absolute before:-left-4 before:top-1 before:bottom-1 before:w-[3px] before:rounded-r before:bg-accent-500 before:shadow-[0_0_12px_rgb(106_149_255/0.9)]' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`}
                 >
                   <it.icon className="h-4 w-4 shrink-0" aria-hidden />
                   {it.label}
@@ -172,35 +201,54 @@ export function AppShell() {
   const { me } = useDemo()
   const { pathname } = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const openPalette = useCallback(() => setPaletteOpen(true), [])
+  const closePalette = useCallback(() => setPaletteOpen(false), [])
+  useCommandPaletteHotkey(openPalette)
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
   if (!me) return null
   return (
     <div className="min-h-screen">
-      <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-4 border-b border-slate-200 bg-white px-4">
+      <Ambient />
+      <header className="pg-glass no-print sticky top-0 z-30 flex h-14 items-center gap-4 border-b border-slate-200 px-4">
         <button className="rounded p-1.5 hover:bg-slate-100 lg:hidden" onClick={() => setMobileOpen((o) => !o)} aria-label="Toggle menu">
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
         <Logo to={HOME[me.role]} />
-        <div className="ml-auto flex items-center gap-2">
+        <button
+          onClick={openPalette}
+          className="ml-4 hidden h-9 w-72 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-700 md:flex"
+          aria-label="Search pages and actions (Ctrl+K)"
+        >
+          <Search className="h-4 w-4" aria-hidden />
+          <span className="flex-1 text-left">Search or jump to</span>
+          <kbd className="rounded border border-slate-300 px-1.5 text-[11px] font-sans">Ctrl K</kbd>
+        </button>
+        <div className="ml-auto flex items-center gap-1">
+          <button onClick={openPalette} className="rounded-md p-2 hover:bg-slate-100 md:hidden" aria-label="Search pages and actions">
+            <Search className="h-5 w-5" aria-hidden />
+          </button>
+          <ThemeToggle />
           <NotificationBell />
           <AccountMenu />
         </div>
       </header>
-      <div className="flex">
-        <aside className={`no-print fixed inset-y-14 left-0 z-20 w-64 overflow-y-auto border-r border-slate-200 bg-white lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-3.5rem)] ${mobileOpen ? 'block' : 'hidden'}`}>
+      <div className="pg-content flex">
+        <aside className={`pg-glass no-print fixed inset-y-14 left-0 z-20 w-64 overflow-y-auto border-r border-slate-200 lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-3.5rem)] ${mobileOpen ? 'block' : 'hidden'}`}>
           <Sidebar role={me.role} onNavigate={() => setMobileOpen(false)} />
         </aside>
         <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">
-          <div className="mx-auto max-w-6xl">
-            {/* Keyed by path so moving to another page clears a failed one without losing app data. */}
-            <ErrorBoundary key={pathname}>
+          {/* Keyed by path so each page plays its entrance and a failed page is cleared without losing app data. */}
+          <div key={pathname} className="pg-page-enter mx-auto max-w-6xl">
+            <ErrorBoundary>
               <Outlet />
             </ErrorBoundary>
           </div>
         </main>
       </div>
+      <CommandPalette open={paletteOpen} onClose={closePalette} />
       <DemoControls />
       <Toasts />
     </div>
