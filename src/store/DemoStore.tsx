@@ -1,10 +1,10 @@
-// DemoStore: one React context holding app state, the mock session, Demo Controls flags, and toasts.
+// DemoStore: one React context holding app state, the per-tab session, SSE live sync, Demo Controls flags, and toasts.
 //
 // Two modes (CLAUDE.md Section 3.1):
 // - mock (default, and the GitHub Pages build): state lives in memory, seeded from seed.ts, and the
 //   mock implementations in src/api/ change it with mutate(draft => ...), which works on a clone.
 // - backend (VITE_USE_BACKEND=true + local server reachable): state is the role-filtered snapshot from
-//   GET /api/state, refreshed after every action. Screens read state.x the same way in both modes.
+//   GET /api/state, authenticated per tab with a Bearer token and refreshed automatically via SSE.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createSeed, DEMO_ACCOUNTS } from './seed'
@@ -12,8 +12,8 @@ import type { DemoFlags, DemoState, Role, User } from './types'
 import { uid } from '../lib/ids'
 import { nowIso } from '../lib/dates'
 import { pushActivity } from './draftHelpers'
-import { apiFetch, BACKEND_REQUESTED, detectBackend, isApiError, setApiUser } from '../api/client'
-import type { LoginArgs, LoginResult } from '../api/contracts/auth'
+import { apiFetch, ApiError, BACKEND_REQUESTED, detectBackend, isApiError, setApiToken } from '../api/client'
+import type { LoginArgs, LoginResult, SwitchRoleArgs } from '../api/contracts/auth'
 
 // Kept here for existing imports; new code imports them from ./draftHelpers.
 export { pushAudit, pushNotification } from './draftHelpers'
@@ -21,6 +21,7 @@ export { pushAudit, pushNotification } from './draftHelpers'
 const STORAGE_KEY = 'phishguard-demo-v1'
 const FLAGS_KEY = 'phishguard-demo-flags-v1'
 const SESSION_KEY = 'phishguard-session'
+const TOKEN_KEY = 'phishguard-session-token'
 
 export type DataMode = 'mock' | 'backend'
 export type ServiceOp = 'scan' | 'verify' | 'purge' | 'email'
@@ -45,13 +46,14 @@ interface Ctx {
   mutate: (fn: (draft: DemoState) => void) => void
   me: User | null
   mode: DataMode
+  liveSync: boolean
   /** Latest state / user without waiting for a re-render (used by mock actions). */
   getState: () => DemoState
   getMe: () => User | null
   /** Backend mode: re-fetch the snapshot. Mock mode: no-op. */
   refresh: () => Promise<void>
   /** Logs in and resolves to the account actually used (see LoginPage). */
-  login: (username: string, opts?: { demo?: boolean }) => Promise<User | null>
+  login: (username: string, opts?: { password?: string; demo?: boolean }) => Promise<User | null>
   logout: () => void
   switchRole: (role: Role) => Promise<void>
   flags: DemoFlags
@@ -104,12 +106,22 @@ function loadSession(): string | null {
   }
 }
 
+function loadToken(): string | null {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
 export function DemoStoreProvider({ children }: { children: ReactNode }) {
   // null = still deciding (only when VITE_USE_BACKEND is set); the boot screen shows meanwhile.
   const [mode, setMode] = useState<DataMode | null>(BACKEND_REQUESTED ? null : 'mock')
+  const [liveSync, setLiveSync] = useState(false)
   const [flags, setFlagsState] = useState<DemoFlags>(loadFlags)
   const [state, setState] = useState<DemoState>(() => (BACKEND_REQUESTED ? createSeed() : loadState(flags.persist)))
   const [session, setSession] = useState<string | null>(loadSession)
+  const [token, setToken] = useState<string | null>(loadToken)
   const [serverMe, setServerMe] = useState<User | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const flagsRef = useRef(flags)
@@ -118,7 +130,10 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   stateRef.current = state
   const sessionRef = useRef(session)
   sessionRef.current = session
+  const tokenRef = useRef(token)
+  tokenRef.current = token
   const requestSeq = useRef(0)
+  const versionRef = useRef(0)
 
   const me = useMemo(() => {
     if (mode === 'backend') return serverMe
@@ -126,6 +141,13 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   }, [mode, serverMe, state.users, session])
   const meRef = useRef(me)
   meRef.current = me
+
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'success') => {
+    const id = uid('t')
+    setToasts((t) => [...t, { id, text, tone }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000)
+  }, [])
+  const dismissToast = useCallback((id: string) => setToasts((t) => t.filter((x) => x.id !== id)), [])
 
   // Persist mock data / flags (mock mode only for data).
   useEffect(() => {
@@ -139,7 +161,6 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   }, [state, flags, mode])
 
   useEffect(() => {
-    setApiUser(session)
     try {
       if (session) sessionStorage.setItem(SESSION_KEY, session)
       else sessionStorage.removeItem(SESSION_KEY)
@@ -148,24 +169,49 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [session])
 
-  /** Fetch the snapshot for `asUser` and apply it, unless a newer request started meanwhile. */
-  const loadSnapshot = useCallback(async (asUser: string | null): Promise<User | null> => {
-    const seq = ++requestSeq.current
-    let snap: Snapshot
+  useEffect(() => {
+    setApiToken(token)
     try {
-      snap = await apiFetch<Snapshot>('GET', '/api/state', undefined, asUser)
-    } catch (e) {
-      // The stored session points at a user that no longer exists (e.g. after Reset demo data).
-      if (asUser && isApiError(e, 'UNAUTHENTICATED')) return loadSnapshotRef.current(null)
-      throw e
+      if (token) sessionStorage.setItem(TOKEN_KEY, token)
+      else sessionStorage.removeItem(TOKEN_KEY)
+    } catch {
+      /* ignore */
     }
-    if (seq !== requestSeq.current) return snap.me
-    setState(snap.state)
-    setServerMe(snap.me)
-    setSession(snap.me?.username ?? null)
-    setApiUser(snap.me?.username ?? null)
-    return snap.me
-  }, [])
+  }, [token])
+
+  /** Fetch the snapshot using `withToken` and apply it, unless a newer request started meanwhile. */
+  const loadSnapshot = useCallback(
+    async (withToken: string | null = tokenRef.current): Promise<User | null> => {
+      const seq = ++requestSeq.current
+      let snap: Snapshot
+      try {
+        snap = await apiFetch<Snapshot>('GET', '/api/state', undefined, withToken)
+      } catch (e) {
+        // Session expired, revoked (UC3 deactivate/delete), or server reset.
+        if (withToken && isApiError(e, 'UNAUTHENTICATED')) {
+          const hadUser = !!meRef.current || !!sessionRef.current
+          setToken(null)
+          setApiToken(null)
+          setSession(null)
+          setServerMe(null)
+          if (hadUser) toast(e.message || 'Your session has ended. Please log in again.', 'error')
+          return loadSnapshotRef.current(null)
+        }
+        throw e
+      }
+      if (seq !== requestSeq.current) return snap.me
+      versionRef.current = Math.max(versionRef.current, snap.version)
+      setState(snap.state)
+      setServerMe(snap.me)
+      setSession(snap.me?.username ?? null)
+      if (!snap.me) {
+        setToken(null)
+        setApiToken(null)
+      }
+      return snap.me
+    },
+    [toast],
+  )
   const loadSnapshotRef = useRef(loadSnapshot)
   loadSnapshotRef.current = loadSnapshot
 
@@ -178,7 +224,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
       if (ok) {
         try {
-          await loadSnapshot(sessionRef.current)
+          await loadSnapshot(tokenRef.current)
           setMode('backend')
           return
         } catch {
@@ -195,17 +241,43 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (mode !== 'backend') return
-    await loadSnapshot(sessionRef.current)
+    await loadSnapshot(tokenRef.current)
   }, [mode, loadSnapshot])
 
-  // Two tabs can be two different users: pick up the other tab's changes when this one is shown.
+  // Real-time multi-window sync via Server-Sent Events + visibilitychange fallback.
   useEffect(() => {
     if (mode !== 'backend') return
+    const es = new EventSource('/api/events')
+    const handleEvent = (ev: MessageEvent) => {
+      try {
+        const data = JSON.parse(ev.data) as { version?: number }
+        if (typeof data.version === 'number' && data.version > versionRef.current) {
+          refresh().catch(() => undefined)
+        }
+      } catch {
+        /* ignore malformed event */
+      }
+    }
+    es.addEventListener('connected', (ev) => {
+      setLiveSync(true)
+      handleEvent(ev as MessageEvent)
+    })
+    es.addEventListener('sync', (ev) => {
+      setLiveSync(true)
+      handleEvent(ev as MessageEvent)
+    })
+    es.onerror = () => {
+      setLiveSync(false)
+    }
     const onShow = () => {
       if (document.visibilityState === 'visible') refresh().catch(() => undefined)
     }
     document.addEventListener('visibilitychange', onShow)
-    return () => document.removeEventListener('visibilitychange', onShow)
+    return () => {
+      setLiveSync(false)
+      es.close()
+      document.removeEventListener('visibilitychange', onShow)
+    }
   }, [mode, refresh])
 
   const mutate = useCallback((fn: (d: DemoState) => void) => {
@@ -220,13 +292,6 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const getMe = useCallback(() => meRef.current, [])
 
   const setFlags = useCallback((f: Partial<DemoFlags>) => setFlagsState((p) => ({ ...p, ...f })), [])
-
-  const toast = useCallback((text: string, tone: Toast['tone'] = 'success') => {
-    const id = uid('t')
-    setToasts((t) => [...t, { id, text, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000)
-  }, [])
-  const dismissToast = useCallback((id: string) => setToasts((t) => t.filter((x) => x.id !== id)), [])
 
   /** The single place feature code reads Demo Controls flags (CLAUDE.md Section 11). */
   const simulate = useCallback(async (op: SimOp, opts: { onSlow?: () => void; slowAfterMs?: number } = {}): Promise<SimOutcome> => {
@@ -261,16 +326,28 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(
-    async (username: string, opts: { demo?: boolean } = {}): Promise<User | null> => {
+    async (username: string, opts: { password?: string; demo?: boolean } = {}): Promise<User | null> => {
       if (mode === 'backend') {
-        const res = await apiFetch<LoginResult>('POST', '/api/auth/login', { username, demo: opts.demo } satisfies LoginArgs, null)
-        return loadSnapshot(res.username)
+        const res = await apiFetch<LoginResult>(
+          'POST',
+          '/api/auth/login',
+          { username, password: opts.password, demo: opts.demo } satisfies LoginArgs,
+          null,
+        )
+        const nextTok = res.token ?? null
+        setToken(nextTok)
+        setApiToken(nextTok)
+        return loadSnapshot(nextTok)
       }
-      // Mock: same resolution as the server (server/routes/auth.ts).
+      // Mock mode: same resolution as legacy behavior, plus demo rejection if password is literally 'wrong'.
+      if (!opts.demo && opts.password === 'wrong') {
+        throw new ApiError('UNAUTHENTICATED', 'Invalid username or password.')
+      }
       const users = stateRef.current.users
+      const typed = username.trim().toLowerCase()
       const user = opts.demo
         ? users.find((u) => u.username === username)
-        : (users.find((u) => u.username.toLowerCase() === username.trim().toLowerCase() && u.role === 'general' && u.status === 'Active') ??
+        : (users.find((u) => (u.username.toLowerCase() === typed || u.email.toLowerCase() === typed) && u.role === 'general' && u.status === 'Active') ??
           users.find((u) => u.username === DEMO_ACCOUNTS.general))
       if (!user) return null
       const at = nowIso()
@@ -286,26 +363,47 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(() => {
+    const curToken = tokenRef.current
     requestSeq.current++
+    setToken(null)
+    setApiToken(null)
     setSession(null)
     setServerMe(null)
-    setApiUser(null)
-    if (mode === 'backend') loadSnapshot(null).catch(() => undefined)
+    if (mode === 'backend') {
+      if (curToken) apiFetch('POST', '/api/auth/logout', {}, curToken).catch(() => undefined)
+      loadSnapshot(null).catch(() => undefined)
+    }
   }, [mode, loadSnapshot])
 
   const switchRole = useCallback(
     async (role: Role) => {
-      // Like the mock: switching role changes the session without a Login activity entry.
-      if (mode === 'backend') await loadSnapshot(DEMO_ACCOUNTS[role])
-      else setSession(DEMO_ACCOUNTS[role])
+      if (mode === 'backend') {
+        const res = await apiFetch<LoginResult>('POST', '/api/auth/switch-role', { role } satisfies SwitchRoleArgs, tokenRef.current)
+        const nextTok = res.token ?? null
+        setToken(nextTok)
+        setApiToken(nextTok)
+        await loadSnapshot(nextTok)
+      } else {
+        setSession(DEMO_ACCOUNTS[role])
+      }
     },
     [mode, loadSnapshot],
   )
 
   const resetDemo = useCallback(async () => {
     if (mode === 'backend') {
-      await apiFetch('POST', '/api/demo/reset', {})
-      await loadSnapshot(sessionRef.current)
+      const prevRole = meRef.current?.role ?? null
+      await apiFetch('POST', '/api/demo/reset', {}, tokenRef.current)
+      versionRef.current = 0
+      if (prevRole) {
+        const res = await apiFetch<LoginResult>('POST', '/api/auth/switch-role', { role: prevRole } satisfies SwitchRoleArgs, null)
+        const nextTok = res.token ?? null
+        setToken(nextTok)
+        setApiToken(nextTok)
+        await loadSnapshot(nextTok)
+      } else {
+        await loadSnapshot(null)
+      }
     } else {
       try {
         localStorage.removeItem(STORAGE_KEY)
@@ -323,6 +421,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       mutate,
       me,
       mode: mode ?? 'mock',
+      liveSync,
       getState,
       getMe,
       refresh,
@@ -337,7 +436,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       toast,
       dismissToast,
     }),
-    [state, mutate, me, mode, getState, getMe, refresh, login, logout, switchRole, flags, setFlags, resetDemo, simulate, toasts, toast, dismissToast],
+    [state, mutate, me, mode, liveSync, getState, getMe, refresh, login, logout, switchRole, flags, setFlags, resetDemo, simulate, toasts, toast, dismissToast],
   )
   if (mode === null) return <BootScreen />
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>

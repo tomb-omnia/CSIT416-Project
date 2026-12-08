@@ -19,6 +19,7 @@ import { bulletinsRoutes } from './bulletins'
 import { advisoriesRoutes } from './advisories'
 import { trainingRoutes } from './training'
 import { checkupRoutes } from './checkup'
+import { inboxRoutes } from './inbox'
 
 export function mountRoutes(app: Hono<AppEnv>, db: DB) {
   app.route('/api/auth', authRoutes(db))
@@ -37,4 +38,5 @@ export function mountRoutes(app: Hono<AppEnv>, db: DB) {
   app.route('/api/advisories', advisoriesRoutes(db))
   app.route('/api/training', trainingRoutes(db))
   app.route('/api/checkup', checkupRoutes(db))
+  app.route('/api/inbox', inboxRoutes(db))
 }

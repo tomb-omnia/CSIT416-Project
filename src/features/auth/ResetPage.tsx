@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Inbox, MailCheck } from 'lucide-react'
 import { useDemo } from '../../store/DemoStore'
-import { useApi } from '../../api'
+import { isApiError, useApi } from '../../api'
 import * as V from '../../lib/validators'
 import { REQ } from '../../lib/validators'
 import { useForm } from '../../components/ui/useForm'
@@ -16,10 +16,13 @@ import { AuthLayout } from './AuthLayout'
 
 export function ResetRequestPage() {
   const { toast } = useDemo()
+  const api = useApi()
   const nav = useNavigate()
   const form = useForm({ email: '' })
   const [sentTo, setSentTo] = useState<string | null>(null)
+  const [demoToken, setDemoToken] = useState<string | undefined>(undefined)
   const [cooldown, setCooldown] = useState(0)
+  const [busy, setBusy] = useState(false)
   const err = V.recoverEmail(form.values.email)
 
   useEffect(() => {
@@ -28,20 +31,37 @@ export function ResetRequestPage() {
     return () => clearTimeout(t)
   }, [cooldown])
 
-  const submit = (e: React.FormEvent) => {
+  const sendRecovery = async (email: string) => {
+    setBusy(true)
+    try {
+      const res = await api.auth.requestReset({ email })
+      setDemoToken(res.demoToken)
+      setSentTo(email)
+      setCooldown(45)
+    } catch {
+      toast('Unable to process the recovery request. Please try again.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.submit({ email: err }, { email: 'Organizational Email' })) return
     // 4A2: always report success, whether or not an account matches (security behavior).
-    setSentTo(form.values.email.trim())
-    setCooldown(45)
+    await sendRecovery(form.values.email.trim())
   }
+
+  const resetHref = sentTo
+    ? `/reset/new?email=${encodeURIComponent(sentTo)}${demoToken ? `&token=${encodeURIComponent(demoToken)}` : ''}`
+    : '/reset/new'
 
   return (
     <AuthLayout title="Reset Password" subtitle="We will send a recovery link to your organizational email.">
       {!sentTo ? (
         <form onSubmit={submit} noValidate>
           <TextField name="email" label="Organizational Email" type="email" value={form.values.email} onChange={(e) => form.set('email', e.target.value)} status={form.status('email', err)} base={REQ.recoverEmail} error={err} />
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="w-full" disabled={busy}>
             Recover Account
           </Button>
         </form>
@@ -58,7 +78,7 @@ export function ResetRequestPage() {
               <div className="font-medium">PhishGuard Account Recovery</div>
               <div className="text-slate-500">To: {sentTo}</div>
               <p className="mt-2">Select the link below to choose a new password. This link expires in 30 minutes.</p>
-              <Button className="mt-3" onClick={() => nav(`/reset/new?email=${encodeURIComponent(sentTo)}`)}>
+              <Button className="mt-3" onClick={() => nav(resetHref)}>
                 <MailCheck className="h-4 w-4" aria-hidden /> Open recovery link
               </Button>
             </div>
@@ -67,10 +87,9 @@ export function ResetRequestPage() {
             <span className="text-sm text-slate-600">Did not receive it?</span>
             <Button
               variant="secondary"
-              disabled={cooldown > 0}
+              disabled={cooldown > 0 || busy}
               onClick={() => {
-                setCooldown(45)
-                toast('Email sent!')
+                sendRecovery(sentTo).then(() => toast('Email sent!')).catch(() => undefined)
               }}
             >
               {cooldown > 0 ? `Resend Link (${cooldown}s)` : 'Resend Link'}
@@ -94,20 +113,28 @@ export function ResetNewPasswordPage() {
   const nav = useNavigate()
   const form = useForm({ password: '', confirm: '' })
   const [busy, setBusy] = useState(false)
+  const [serverErr, setServerErr] = useState<string | null>(null)
   const minPw = Math.max(10, state.policies.minPasswordLength)
   const errors = { password: V.password(form.values.password, minPw), confirm: V.confirmPassword(form.values.confirm, form.values.password) }
   const email = params.get('email') ?? ''
+  const token = params.get('token') ?? undefined
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.submit(errors, { password: 'New Password', confirm: 'Confirm Password' })) return
     setBusy(true)
+    setServerErr(null)
     try {
-      // Only the password length is sent; the reset is recorded only when an account matches (3A2).
-      await api.auth.resetPassword({ email, passwordLength: form.values.password.length })
+      await api.auth.resetPassword({
+        email,
+        password: form.values.password,
+        passwordLength: form.values.password.length,
+        token,
+      })
       nav('/login', { state: { flash: 'Password Reset Successful.' } })
-    } catch {
-      toast('Unable to reset the password. Please try again.', 'error')
+    } catch (ex) {
+      if (isApiError(ex, 'VALIDATION')) setServerErr(ex.message)
+      else toast('Unable to reset the password. Please try again.', 'error')
     } finally {
       setBusy(false)
     }
@@ -115,6 +142,7 @@ export function ResetNewPasswordPage() {
 
   return (
     <AuthLayout title="Choose a New Password" subtitle={email ? `Resetting the password for ${email}.` : undefined}>
+      {serverErr && <Banner tone="error" className="mb-4" title={serverErr} />}
       <form onSubmit={submit} noValidate>
         <TextField name="password" label="New Password" type="password" autoComplete="new-password" value={form.values.password} onChange={(e) => form.set('password', e.target.value)} status={form.status('password', errors.password)} base={REQ.password(minPw)} error={errors.password} />
         <TextField name="confirm" label="Confirm Password" type="password" autoComplete="new-password" value={form.values.confirm} onChange={(e) => form.set('confirm', e.target.value)} status={form.status('confirm', errors.confirm)} base={REQ.confirm} error={errors.confirm} />

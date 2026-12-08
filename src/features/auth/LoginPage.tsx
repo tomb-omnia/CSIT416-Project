@@ -1,10 +1,12 @@
-// Login (no UC; mock). Any username/password logs in as a General User. Demo buttons pick a role.
+// Login (no UC). In backend mode, standard login checks scrypt password hashes and enforces UC4 lockout;
+// Demo sign-in buttons remain available to jump straight into any role.
 
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ShieldCheck, GraduationCap, ShieldAlert, User as UserIcon } from 'lucide-react'
 import { useDemo } from '../../store/DemoStore'
-import { DEMO_ACCOUNTS } from '../../store/seed'
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../../store/seed'
+import { isApiError } from '../../api'
 import { ROLE_LABEL, type Role } from '../../store/types'
 import { HOME } from '../../components/layout/nav'
 import { Button } from '../../components/ui/Button'
@@ -14,26 +16,23 @@ import { AuthLayout } from './AuthLayout'
 const roleIcons = { general: UserIcon, trainer: GraduationCap, officer: ShieldAlert, admin: ShieldCheck }
 
 export default function LoginPage() {
-  const { login } = useDemo()
+  const { login, mode } = useDemo()
   const nav = useNavigate()
   const loc = useLocation()
   const flash = (loc.state as { flash?: string } | null)?.flash
   const [username, setUsername] = useState('')
   const [pw, setPw] = useState('')
   const [err, setErr] = useState<string | null>(null)
-
   const [busy, setBusy] = useState(false)
 
-  // ASSUMPTION: a username registered as a General User (e.g. via UC1) logs in as that account;
-  // anything else logs in as the demo General User, per CLAUDE.md Section 6. The rule lives in
-  // DemoStore.login (mock) and server/routes/auth.ts (backend).
-  const signIn = async (name: string, demo: boolean) => {
+  const signIn = async (name: string, opts: { password?: string; demo?: boolean }) => {
     setBusy(true)
+    setErr(null)
     try {
-      const u = await login(name, { demo })
+      const u = await login(name, opts)
       if (u) nav(HOME[u.role])
-    } catch {
-      setErr('Unable to sign in. Please try again.')
+    } catch (e) {
+      setErr(isApiError(e) && e.code !== 'NETWORK' && e.code !== 'SERVER' ? e.message : 'Unable to sign in. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -41,9 +40,9 @@ export default function LoginPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!username.trim() || !pw) return setErr('Enter your username and password.')
-    signIn(username, false)
+    signIn(username, { password: pw, demo: false })
   }
-  const demo = (r: Role) => signIn(DEMO_ACCOUNTS[r], true)
+  const demo = (r: Role) => signIn(DEMO_ACCOUNTS[r], { demo: true })
 
   return (
     <AuthLayout title="Sign in" subtitle="Cybersecurity compliance, education, and phishing defense.">
@@ -57,7 +56,11 @@ export default function LoginPage() {
           Password
         </label>
         <input id="login-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2" />
-        {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
+        {err && (
+          <p className="mt-2 text-sm text-red-700" role="alert">
+            {err}
+          </p>
+        )}
         <Button type="submit" className="mt-5 w-full" disabled={busy}>
           Log In
         </Button>
@@ -73,7 +76,9 @@ export default function LoginPage() {
 
       <div className="mt-8 rounded-lg border border-dashed border-accent-200 bg-accent-50/60 p-4">
         <div className="mb-1 text-sm font-semibold text-accent-900">Demo sign-in</div>
-        <p className="mb-3 text-xs text-slate-600">Jump straight in as any role.</p>
+        <p className="mb-3 text-xs text-slate-600">
+          Jump straight in as any role.{mode === 'backend' && <> Seeded password: <code className="font-mono">{DEMO_PASSWORD}</code></>}
+        </p>
         <div className="grid grid-cols-2 gap-2">
           {(Object.keys(ROLE_LABEL) as Role[]).map((r) => {
             const Icon = roleIcons[r]

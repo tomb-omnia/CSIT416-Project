@@ -170,7 +170,7 @@ function NotificationBell() {
   )
 }
 
-function Sidebar({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
+function Sidebar({ role, onNavigate, unreadInbox }: { role: Role; onNavigate?: () => void; unreadInbox: number }) {
   return (
     <nav aria-label="Main" className="space-y-5 p-4">
       {NAV[role].map((sec) => (
@@ -186,7 +186,12 @@ function Sidebar({ role, onNavigate }: { role: Role; onNavigate?: () => void }) 
                   className={({ isActive }) => `relative flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors ${isActive ? 'bg-accent-50 font-semibold text-accent-800 before:absolute before:-left-4 before:top-1 before:bottom-1 before:w-[3px] before:rounded-r before:bg-accent-500 before:shadow-[0_0_12px_rgb(106_149_255/0.9)]' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'}`}
                 >
                   <it.icon className="h-4 w-4 shrink-0" aria-hidden />
-                  {it.label}
+                  <span className="flex-1">{it.label}</span>
+                  {it.to === '/inbox' && unreadInbox > 0 && (
+                    <span className="rounded-full bg-accent-600 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
+                      {unreadInbox}
+                    </span>
+                  )}
                 </NavLink>
               </li>
             ))}
@@ -198,7 +203,7 @@ function Sidebar({ role, onNavigate }: { role: Role; onNavigate?: () => void }) 
 }
 
 export function AppShell() {
-  const { me } = useDemo()
+  const { me, state, mode, liveSync } = useDemo()
   const { pathname } = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -209,6 +214,7 @@ export function AppShell() {
     window.scrollTo(0, 0)
   }, [pathname])
   if (!me) return null
+  const unreadInbox = state.inbox.filter((m) => m.recipient === me.username && !m.purged && !m.read).length
   return (
     <div className="min-h-screen">
       <Ambient />
@@ -227,6 +233,17 @@ export function AppShell() {
           <kbd className="rounded border border-slate-300 px-1.5 text-[11px] font-sans">Ctrl K</kbd>
         </button>
         <div className="ml-auto flex items-center gap-1">
+          {mode === 'backend' && (
+            <span
+              className={`mr-1 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${
+                liveSync ? 'border-green-200 bg-green-50 text-green-800' : 'border-yellow-200 bg-yellow-50 text-yellow-800'
+              }`}
+              title={liveSync ? 'Connected to local backend with real-time SSE sync' : 'Connecting to real-time sync…'}
+            >
+              <span className={`h-2 w-2 rounded-full ${liveSync ? 'bg-green-600 animate-pulse' : 'bg-yellow-500'}`} aria-hidden />
+              {liveSync ? 'Live' : 'Syncing…'}
+            </span>
+          )}
           <button onClick={openPalette} className="rounded-md p-2 hover:bg-slate-100 md:hidden" aria-label="Search pages and actions">
             <Search className="h-5 w-5" aria-hidden />
           </button>
@@ -237,7 +254,7 @@ export function AppShell() {
       </header>
       <div className="pg-content flex">
         <aside className={`pg-glass no-print fixed inset-y-14 left-0 z-20 w-64 overflow-y-auto border-r border-slate-200 lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-3.5rem)] ${mobileOpen ? 'block' : 'hidden'}`}>
-          <Sidebar role={me.role} onNavigate={() => setMobileOpen(false)} />
+          <Sidebar role={me.role} unreadInbox={unreadInbox} onNavigate={() => setMobileOpen(false)} />
         </aside>
         <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">
           {/* Keyed by path so each page plays its entrance and a failed page is cleared without losing app data. */}

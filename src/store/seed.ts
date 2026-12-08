@@ -15,6 +15,7 @@ import type {
   Certificate,
   CheckupResult,
   DemoState,
+  InboxMessage,
   Investigation,
   MailboxEmail,
   Notification,
@@ -46,6 +47,9 @@ export const DEMO_ACCOUNTS: Record<Role, string> = {
   officer: 'rokafor',
   admin: 'cbrennan',
 }
+
+/** Shared password for seeded accounts in full backend mode. */
+export const DEMO_PASSWORD = 'PhishGuard2026!'
 
 function u(username: string, name: string, role: Role, status: User['status'], lastLoginDays: number | null, group: string, domain = 'montclair.edu'): User {
   return {
@@ -433,6 +437,111 @@ const checkups = (): CheckupResult[] => [
   { id: 'CHK-1', username: 'jmorales', at: daysAgo(45), score: 63, answers: {}, recommendations: ['Enable multi-factor authentication on all accounts that support it.', 'Install operating system and app updates promptly.'] },
 ]
 
+function inbox(): InboxMessage[] {
+  return [
+    {
+      id: 'INB-0006',
+      recipient: 'jmorales',
+      sender: 'hr-benefits@montclair-edu.co',
+      fromName: 'HR Benefits',
+      subject: 'Open enrollment: confirm your benefits',
+      body: 'Open enrollment closes Friday. Confirm your benefits selections immediately at http://montclair-edu.co/benefits or your coverage will lapse.',
+      receivedAt: daysAgo(5, 2),
+      read: false,
+      kind: 'suspicious',
+      mailboxId: 'M3',
+      purged: false,
+    },
+    {
+      id: 'INB-0005',
+      recipient: 'jmorales',
+      sender: 'no-reply@rnicrosoft-support.net',
+      fromName: 'Microsoft 365',
+      subject: 'Password expires today',
+      body: 'Your Microsoft 365 password expires today. Keep your current password by signing in at http://rnicrosoft-support.net/keep before 5:00 PM.',
+      receivedAt: daysAgo(6, 2),
+      read: false,
+      kind: 'suspicious',
+      mailboxId: 'M1',
+      purged: false,
+    },
+    {
+      id: 'INB-0004',
+      recipient: 'jmorales',
+      sender: 'helpdesk@montclair-mail-support.com',
+      fromName: 'IT Help Desk',
+      subject: 'Your mailbox is almost full',
+      body: 'Your mailbox has reached 98% of its limit. Click below to request more storage within 24 hours.',
+      receivedAt: daysAgo(21, 1),
+      read: true,
+      kind: 'phishing_test',
+      phishingTestId: 'PT-301',
+      purged: false,
+      reportedId: 'SIMULATED',
+    },
+    {
+      id: 'INB-0003',
+      recipient: 'jmorales',
+      sender: 'facilities@montclair.edu',
+      fromName: 'Campus Facilities',
+      subject: 'Building B elevator maintenance Tuesday',
+      body: 'Hello,\n\nThe Building B elevator will be out of service Tuesday from 8:00 AM to 11:00 AM for scheduled maintenance. Please use the east stairwell.\n\nThank you,\nCampus Facilities',
+      receivedAt: daysAgo(1, 3),
+      read: false,
+      kind: 'normal',
+      purged: false,
+    },
+    {
+      id: 'INB-0002',
+      recipient: 'jmorales',
+      sender: 'payroll@montclair.edu',
+      fromName: 'Payroll Office',
+      subject: 'Reminder: Direct deposit changes close Friday',
+      body: 'Hello,\n\nA reminder that changes to direct deposit for the next pay period must be made in the official employee portal by Friday. No action is needed if your details are unchanged.\n\nPayroll Office',
+      receivedAt: daysAgo(11, 4),
+      read: true,
+      kind: 'normal',
+      purged: false,
+    },
+    {
+      id: 'INB-0001',
+      recipient: 'rokafor',
+      sender: 'soc-alerts@montclair.edu',
+      fromName: 'SOC Digest',
+      subject: 'Weekly threat intelligence briefing',
+      body: 'Summary of lookalike domains observed targeting higher-education institutions this week. Review new reports in the Security Console.',
+      receivedAt: daysAgo(2, 1),
+      read: false,
+      kind: 'normal',
+      purged: false,
+    },
+    {
+      id: 'INB-0007',
+      recipient: 'tnguyen',
+      sender: 'training@montclair.edu',
+      fromName: 'Training Office',
+      subject: 'Q3 security awareness metrics available',
+      body: 'The latest phishing simulation results are ready for review in PhishGuard under Phishing Test Results.',
+      receivedAt: daysAgo(14, 1),
+      read: false,
+      kind: 'normal',
+      purged: false,
+    },
+    {
+      id: 'INB-0008',
+      recipient: 'cbrennan',
+      sender: 'system@montclair.edu',
+      fromName: 'PhishGuard System',
+      subject: 'Monthly access review window open',
+      body: 'The quarterly user access review window is open. Open Conduct Access Review in the Administrator Dashboard to complete pending reviews.',
+      receivedAt: daysAgo(3, 2),
+      read: false,
+      kind: 'normal',
+      purged: false,
+    },
+  ]
+}
+
 export function createSeed(): DemoState {
   const us = users()
   return {
@@ -455,6 +564,7 @@ export function createSeed(): DemoState {
     verifications: [{ id: 'V1', username: 'jmorales', email: 'payroll@montclair.edu', result: 'No Known threats detected', detail: 'The domain exists, has a valid mail exchange record, and has no record of phishing activity.', at: daysAgo(11) }],
     blocklist: blocklist(),
     mailbox: mailbox(),
+    inbox: inbox(),
     templates: templates(),
     groups: groups(us),
     tests: tests(us),

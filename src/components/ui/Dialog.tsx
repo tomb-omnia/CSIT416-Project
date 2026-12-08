@@ -151,22 +151,55 @@ export function TypeToConfirmDialog({ open, word, onConfirm, onCancel, message, 
   )
 }
 
-/** UC3: re-enter the admin password. Prototype accepts any non-empty value except the literal "wrong". */
-export function CredentialConfirmDialog({ open, onConfirm, onCancel, message, busy }: { open: boolean; onConfirm: () => void; onCancel: () => void; message: ReactNode; busy?: boolean }) {
+/** UC3: re-enter the admin password. Backend verifies scrypt hash; mock mode accepts any non-empty value except "wrong". */
+export function CredentialConfirmDialog({
+  open,
+  onConfirm,
+  onVerify,
+  onCancel,
+  message,
+  busy,
+}: {
+  open: boolean
+  onConfirm: () => void
+  onVerify?: (password: string) => Promise<string | null>
+  onCancel: () => void
+  message: ReactNode
+  busy?: boolean
+}) {
   const [pw, setPw] = useState('')
   const [err, setErr] = useState<string | null>(null)
+  const [verifying, setVerifying] = useState(false)
   const close = () => {
     setPw('')
     setErr(null)
+    setVerifying(false)
     onCancel()
   }
-  const submit = () => {
+  const submit = async () => {
     if (!pw) return setErr('Password is required.')
-    if (pw === 'wrong') return setErr('Incorrect password. Please try again.')
+    if (onVerify) {
+      setVerifying(true)
+      setErr(null)
+      try {
+        const msg = await onVerify(pw)
+        if (msg) {
+          setVerifying(false)
+          return setErr(msg)
+        }
+      } catch {
+        setVerifying(false)
+        return setErr('Incorrect password. Please try again.')
+      }
+      setVerifying(false)
+    } else if (pw === 'wrong') {
+      return setErr('Incorrect password. Please try again.')
+    }
     setPw('')
     setErr(null)
     onConfirm()
   }
+  const disabled = busy || verifying
   return (
     <Dialog
       open={open}
@@ -175,10 +208,10 @@ export function CredentialConfirmDialog({ open, onConfirm, onCancel, message, bu
       tone="warning"
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={busy}>
+          <Button variant="secondary" onClick={close} disabled={disabled}>
             Cancel
           </Button>
-          <Button onClick={submit} loading={busy}>
+          <Button onClick={submit} loading={disabled}>
             Save
           </Button>
         </>

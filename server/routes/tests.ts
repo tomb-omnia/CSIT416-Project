@@ -13,7 +13,7 @@ import { badRequest, duplicate, notFound } from '../lib/errors'
 import { nextId, writeAudit } from '../lib/effects'
 import { body, check } from '../lib/http'
 import { insertItem, loadItems } from '../tables/define'
-import { groupsTable, testsTable, usersTable } from '../tables'
+import { groupsTable, inboxTable, templatesTable, testsTable, usersTable } from '../tables'
 
 export function testsRoutes(db: DB) {
   const r = new Hono<AppEnv>()
@@ -28,7 +28,8 @@ export function testsRoutes(db: DB) {
     const out = tx(db, (): CreateTestResult => {
       const nameErr = V.testName(a.name ?? '', loadItems(db, testsTable).map((t) => t.name))
       if (nameErr) throw nameErr === 'This test name is already in use.' ? duplicate(nameErr, 'name') : badRequest(nameErr, 'name')
-      if (!a.templateId || !db.prepare('SELECT 1 FROM templates WHERE id = ?').get(a.templateId)) throw badRequest(TEST_MESSAGES.template, 'templateId')
+      const tpl = loadItems(db, templatesTable, 'id = ?', a.templateId)[0]
+      if (!tpl) throw badRequest(TEST_MESSAGES.template, 'templateId')
       const groupIds = a.groupIds ?? []
       if (!groupIds.length) throw badRequest(TEST_MESSAGES.groups, 'groupIds')
       const active = new Set(loadItems(db, usersTable, "status = 'Active'").map((u) => u.username))
@@ -36,6 +37,7 @@ export function testsRoutes(db: DB) {
       if (!recipients.length) throw badRequest(TEST_MESSAGES.noActive, 'groupIds')
       const status: PhishingTest['status'] = a.mode === 'now' ? (a.emailFailed ? 'Draft' : 'Sent') : 'Scheduled'
       const id = nextId(db, 'phishing_tests', 'id', 'PT', 3)
+      const now = nowIso()
       insertItem(db, testsTable, {
         id,
         name,
@@ -43,12 +45,30 @@ export function testsRoutes(db: DB) {
         subject: a.subject,
         groupIds,
         status,
-        sendAt: a.mode === 'now' ? nowIso() : new Date(a.sendAt!).toISOString(),
+        sendAt: a.mode === 'now' ? now : new Date(a.sendAt!).toISOString(),
         createdBy: me.username,
-        createdAt: nowIso(),
+        createdAt: now,
         results: status === 'Sent' ? recipients.map((u) => ({ username: u, received: true, opened: false, clicked: false, reported: false })) : [],
         summaries: [],
       })
+      if (status === 'Sent') {
+        const sender = `${tpl.fromName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'alerts'}@montclair-support.co`
+        for (const recipient of recipients) {
+          insertItem(db, inboxTable, {
+            id: nextId(db, 'inbox_messages', 'id', 'INB'),
+            recipient,
+            sender,
+            fromName: tpl.fromName,
+            subject: a.subject,
+            body: tpl.body,
+            receivedAt: now,
+            read: false,
+            kind: 'phishing_test',
+            phishingTestId: id,
+            purged: false,
+          })
+        }
+      }
       writeAudit(db, me, 'Phishing Test Created', name, { newValue: `${status}, ${recipients.length} recipient(s)` })
       return { id, status, recipients: recipients.length }
     })

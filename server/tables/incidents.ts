@@ -89,3 +89,26 @@ export const investigationsTable = defineTable({
   },
   visible: (items, viewer) => rolesOnly(items, viewer, 'officer'),
 })
+
+export const inboxTable = defineTable({
+  collection: 'inbox',
+  table: 'inbox_messages',
+  order: 'prepend',
+  cols: {
+    id: { kind: 'text' },
+    recipient: { kind: 'text' },
+    sender: { kind: 'text' },
+    fromName: { kind: 'text' },
+    subject: { kind: 'text' },
+    body: { kind: 'text' },
+    receivedAt: { kind: 'text' },
+    read: { kind: 'bool' },
+    kind: { kind: 'text' },
+    phishingTestId: { kind: 'text', opt: true },
+    resetToken: { kind: 'text', opt: true },
+    mailboxId: { kind: 'text', opt: true },
+    purged: { kind: 'bool' },
+    reportedId: { kind: 'text', opt: true },
+  },
+  visible: (items, viewer) => (viewer ? items.filter((m) => m.recipient === viewer.username && !m.purged) : []),
+})

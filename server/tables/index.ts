@@ -4,7 +4,7 @@
 import type { TableDef } from './define'
 import { activityTable, auditTable, groupsTable, notificationsTable, templatesTable, testsTable, usersTable } from './admin'
 import { assignmentsTable, certificatesTable, checkupsTable, complianceReportsTable, modulesTable, questionsTable, simEmailsTable, simResultsTable } from './training'
-import { investigationsTable, mailboxTable, reportsTable } from './incidents'
+import { inboxTable, investigationsTable, mailboxTable, reportsTable } from './incidents'
 import { advisoriesTable, articlesTable, blocklistTable, bulletinsTable, scansTable, verificationsTable } from './content'
 
 export * from './admin'
@@ -32,6 +32,7 @@ export const TABLES: TableDef[] = [
   checkupsTable,
   reportsTable,
   mailboxTable,
+  inboxTable,
   investigationsTable,
   articlesTable,
   bulletinsTable,

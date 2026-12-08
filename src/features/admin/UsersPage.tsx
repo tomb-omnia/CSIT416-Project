@@ -137,7 +137,20 @@ export default function UsersPage() {
             onCancel={cancel}
             onConfirm={() => setStep('cred')}
           />
-          <CredentialConfirmDialog open={step === 'cred'} message={credMessage(user, action)} onCancel={cancel} onConfirm={apply} />
+          <CredentialConfirmDialog
+            open={step === 'cred'}
+            message={credMessage(user, action)}
+            onVerify={async (password) => {
+              try {
+                await api.auth.verifyPassword({ password })
+                return null
+              } catch (e) {
+                return isApiError(e) ? e.message : 'Incorrect password. Please try again.'
+              }
+            }}
+            onCancel={cancel}
+            onConfirm={apply}
+          />
         </>
       )}
     </>

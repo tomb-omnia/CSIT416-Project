@@ -241,6 +241,24 @@ export interface MailboxEmail {
   purged: boolean
 }
 
+export type InboxMessageKind = 'normal' | 'phishing_test' | 'suspicious' | 'system'
+export interface InboxMessage {
+  id: string
+  recipient: string
+  sender: string
+  fromName: string
+  subject: string
+  body: string
+  receivedAt: string
+  read: boolean
+  kind: InboxMessageKind
+  phishingTestId?: string
+  resetToken?: string
+  mailboxId?: string
+  purged: boolean
+  reportedId?: string
+}
+
 export interface PhishingTemplate {
   id: string
   name: string
@@ -374,6 +392,7 @@ export interface DemoState {
   verifications: VerificationRecord[]
   blocklist: BlockedDomain[]
   mailbox: MailboxEmail[]
+  inbox: InboxMessage[]
   templates: PhishingTemplate[]
   groups: UserGroup[]
   tests: PhishingTest[]

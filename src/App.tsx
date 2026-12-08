@@ -14,6 +14,7 @@ import UserDashboard from './features/dashboards/UserDashboard'
 import { AdminDashboard, SecurityConsole, TrainingManagement } from './features/dashboards/RoleDashboards'
 import ReportEmailPage from './features/email-defense/ReportEmailPage'
 import MyReportsPage from './features/email-defense/MyReportsPage'
+import InboxPage from './features/email-defense/InboxPage'
 import { ScanAttachmentPage, ScanHistoryPage, ScanLinkPage } from './features/email-defense/ScanPages'
 import { VerificationHistoryPage, VerifySenderPage } from './features/email-defense/VerifySenderPage'
 import { ClassifyReportPage, ReportQueuePage } from './features/email-defense/ReportQueuePage'
@@ -104,6 +105,7 @@ export default function App() {
         <Route path="/checkup/history" element={r(G, <CheckupHistoryPage />)} />
 
         {/* Linked from Knowledge Base articles, or reached from those pages: every signed-in role */}
+        <Route path="/inbox" element={<InboxPage />} />
         <Route path="/report/email" element={<ReportEmailPage />} />
         <Route path="/report/phone-text" element={<ReportPhoneTextPage />} />
         <Route path="/my-reports" element={<MyReportsPage />} />

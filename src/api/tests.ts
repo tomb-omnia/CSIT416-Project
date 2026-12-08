@@ -18,7 +18,8 @@ export const tests = {
       const s = ctx.getState()
       const nameErr = V.testName(a.name, s.tests.map((t) => t.name))
       if (nameErr) throw new ApiError(nameErr === 'This test name is already in use.' ? 'DUPLICATE' : 'VALIDATION', nameErr, 'name')
-      if (!s.templates.some((t) => t.id === a.templateId)) throw new ApiError('VALIDATION', TEST_MESSAGES.template, 'templateId')
+      const tpl = s.templates.find((t) => t.id === a.templateId)
+      if (!tpl) throw new ApiError('VALIDATION', TEST_MESSAGES.template, 'templateId')
       const active = new Set(s.users.filter((u) => u.status === 'Active').map((u) => u.username))
       const recipients = [...new Set(s.groups.filter((g) => a.groupIds.includes(g.id)).flatMap((g) => g.members))].filter((u) => active.has(u))
       if (!recipients.length) throw new ApiError('VALIDATION', a.groupIds.length ? TEST_MESSAGES.noActive : TEST_MESSAGES.groups, 'groupIds')
@@ -32,6 +33,24 @@ export const tests = {
           sendAt: a.mode === 'now' ? at : new Date(a.sendAt!).toISOString(), createdBy: me.username, createdAt: at,
           results: status === 'Sent' ? recipients.map((u) => ({ username: u, received: true, opened: false, clicked: false, reported: false })) : [], summaries: [],
         })
+        if (status === 'Sent') {
+          const sender = `${tpl.fromName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'alerts'}@montclair-support.co`
+          for (const recipient of recipients) {
+            d.inbox.unshift({
+              id: nextSeqId('INB', d.inbox.map((m) => m.id), 4),
+              recipient,
+              sender,
+              fromName: tpl.fromName,
+              subject: a.subject,
+              body: tpl.body,
+              receivedAt: at,
+              read: false,
+              kind: 'phishing_test',
+              phishingTestId: id,
+              purged: false,
+            })
+          }
+        }
         pushAudit(d, me, 'Phishing Test Created', name, { newValue: `${status}, ${recipients.length} recipient(s)` })
       })
       return { id, status, recipients: recipients.length }

@@ -34,8 +34,7 @@ export default function RegisterPage() {
     if (!form.submit(errors, { username: 'Username', email: 'Organizational Email', password: 'Password', confirm: 'Confirm Password' })) return
     setBusy(true)
     try {
-      // The password itself never leaves the page; only its length is re-checked (CLAUDE.md 3.1).
-      await api.auth.register({ username: v.username, email: v.email, passwordLength: v.password.length })
+      await api.auth.register({ username: v.username, email: v.email, password: v.password, passwordLength: v.password.length })
       nav('/login', { state: { flash: 'Account Creation Successful! You may now log in' } })
     } catch (err) {
       // e.g. someone registered the same username or email meanwhile: show the UC1 message.

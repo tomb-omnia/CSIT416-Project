@@ -18,6 +18,7 @@ export class ApiError extends Error {
 }
 
 export const badRequest = (message: string, field?: string) => new ApiError(400, 'VALIDATION', message, field)
+export const unauthorized = (message = 'Please log in.') => new ApiError(401, 'UNAUTHENTICATED', message)
 export const duplicate = (message: string, field?: string) => new ApiError(409, 'DUPLICATE', message, field)
 export const conflict = (message: string) => new ApiError(409, 'CONFLICT', message)
 export const forbidden = (message = 'You do not have permission to do that.') => new ApiError(403, 'FORBIDDEN', message)
