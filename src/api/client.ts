@@ -21,16 +21,16 @@ export class ApiError extends Error {
 
 export const isApiError = (e: unknown, code?: ApiErrorCode): e is ApiError => e instanceof ApiError && (!code || e.code === code)
 
-// The mock session user sent with each request (no tokens; see server/auth.ts).
-let apiUser: string | null = null
-export function setApiUser(username: string | null) {
-  apiUser = username
+// Per-tab Bearer session token stored in sessionStorage (see DemoStore.tsx and server/auth.ts).
+let apiToken: string | null = null
+export function setApiToken(token: string | null) {
+  apiToken = token
 }
 
-export async function apiFetch<T>(method: 'GET' | 'POST', path: string, body?: unknown, asUser: string | null = apiUser): Promise<T> {
+export async function apiFetch<T>(method: 'GET' | 'POST', path: string, body?: unknown, tokenOverride: string | null | undefined = apiToken): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (asUser) headers['X-Demo-User'] = asUser
+  if (tokenOverride) headers['Authorization'] = `Bearer ${tokenOverride}`
   let res: Response
   try {
     res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })

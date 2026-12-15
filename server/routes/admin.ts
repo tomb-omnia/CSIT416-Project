@@ -18,7 +18,7 @@ import * as V from '../../src/lib/validators'
 import { nowIso } from '../../src/lib/dates'
 import { policyChanges } from '../../src/lib/policyChanges'
 import { ROLE_LABEL, type Role } from '../../src/store/types'
-import { requireRole, type AppEnv } from '../auth'
+import { requireRole, revokeUserSessions, type AppEnv } from '../auth'
 import { tx, type DB } from '../db'
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors'
 import { notify, writeAudit } from '../lib/effects'
@@ -49,14 +49,18 @@ export function adminRoutes(db: DB) {
         }
         case 'deactivate':
           db.prepare("UPDATE users SET status = 'Deactivated' WHERE username = ?").run(u.username)
+          revokeUserSessions(db, u.username)
           writeAudit(db, me, 'Account Deactivated', u.username, { oldValue: u.status, newValue: 'Deactivated' })
           break
         case 'reactivate':
           db.prepare("UPDATE users SET status = 'Active' WHERE username = ?").run(u.username)
+          db.prepare('UPDATE user_credentials SET failed_attempts = 0, locked_at = NULL, updated_at = ? WHERE username = ?').run(nowIso(), u.username)
           writeAudit(db, me, 'Account Reactivated', u.username, { oldValue: u.status, newValue: 'Active' })
           break
         case 'delete': {
           db.prepare('DELETE FROM users WHERE username = ?').run(u.username)
+          db.prepare('DELETE FROM user_credentials WHERE username = ?').run(u.username)
+          revokeUserSessions(db, u.username)
           // History (reports, audit, articles) keeps the username text; group membership goes.
           const update = db.prepare('UPDATE user_groups SET members = ? WHERE id = ?')
           for (const g of loadItems(db, groupsTable)) if (g.members.includes(u.username)) update.run(JSON.stringify(g.members.filter((m) => m !== u.username)), g.id)

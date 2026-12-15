@@ -5,6 +5,7 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { DatabaseSync as DatabaseSyncType } from 'node:sqlite'
+import { publishStateChange } from './lib/events'
 
 export type DB = DatabaseSyncType
 
@@ -54,11 +55,13 @@ export function migrate(db: DB) {
  * first). Every write bumps the snapshot version so the client can ignore stale snapshots.
  */
 export function tx<T>(db: DB, fn: () => T, opts: { bump?: boolean } = {}): T {
+  let nextVersion: number | null = null
   db.exec('BEGIN IMMEDIATE')
   try {
     const out = fn()
-    if (opts.bump !== false) bumpVersion(db)
+    if (opts.bump !== false) nextVersion = bumpVersion(db)
     db.exec('COMMIT')
+    if (nextVersion !== null) publishStateChange(nextVersion)
     return out
   } catch (e) {
     db.exec('ROLLBACK')
@@ -71,6 +74,11 @@ export function getVersion(db: DB): number {
   return row ? Number(row.value) : 0
 }
 
-function bumpVersion(db: DB) {
-  db.prepare("INSERT INTO meta (key, value) VALUES ('version', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1").run()
+function bumpVersion(db: DB): number {
+  const row = db
+    .prepare(
+      "INSERT INTO meta (key, value) VALUES ('version', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING CAST(value AS INTEGER) AS v",
+    )
+    .get() as { v: number }
+  return row.v
 }

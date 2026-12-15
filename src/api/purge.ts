@@ -19,8 +19,17 @@ export const purge = {
       const plan = planPurge(s.mailbox, s.reports, a.ids.filter((id) => !failed.includes(id)))
       if (!plan.purged.length && !failed.length) throw new ApiError('CONFLICT', PURGE_MESSAGES.alreadyPurged)
       const purgedIds = plan.purged.map((m) => m.id)
+      const purgedKeys = new Set(plan.purged.map((m) => `${m.sender}|${m.subject}`.toLowerCase()))
       ctx.mutate((d) => {
         for (const m of d.mailbox) if (purgedIds.includes(m.id)) m.purged = true
+        for (const msg of d.inbox) {
+          if (
+            (msg.mailboxId && purgedIds.includes(msg.mailboxId)) ||
+            purgedKeys.has(`${msg.sender}|${msg.subject}`.toLowerCase())
+          ) {
+            msg.purged = true
+          }
+        }
         for (const r of d.reports) if (plan.resolvedReportIds.includes(r.id)) r.status = PURGED_STATUS
         pushAudit(d, me, 'Email Purged', a.criteria, { newValue: purgeAuditValue(plan.purged.length, plan.inboxes, a.reason), result: failed.length ? 'Failure' : 'Success' })
         if (a.notify !== false && plan.reporters.length) pushNotification(d, plan.reporters, PURGE_NOTICE, '/my-reports')

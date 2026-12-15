@@ -14,10 +14,19 @@ Hints that are deliberately not shown on screen.
 | Verify Email Sender | `a@something.xyz` or `a@protonmail.com` | Unable to Verify |
 | Verify Email Sender | `a@montclair.edu` | No Known threats detected |
 
-- Password confirmation (user management): any password is accepted except `wrong`, which shows the rejection.
+- Password confirmation (user management): in backend mode, verifies the admin's real password (`PhishGuard2026!` for seeded accounts); in mock mode, any password is accepted except `wrong`.
+- Standard login (backend mode): all seeded accounts use `PhishGuard2026!`. Entering a wrong password 5 times locks the account and notifies admins; Site Administrators can unlock it in User Management.
+- Live two-window sync (backend mode): open two browser tabs (`jmorales` in one, `rokafor` or `cbrennan` in the other). Both tabs hold independent Bearer sessions and sync automatically via SSE (`Live` indicator in top bar).
 - Demo Controls: the corner button or `Ctrl+Shift+D`.
 - Command palette: `Ctrl+K` (or `Cmd+K` on Mac), or the search box in the top bar. Type a page name, a role ("Switch view to..."), or "theme".
 - Theme: the sun/moon button in the top bar or on the login page switches between the immersive dark look and the classic light look. It is remembered per browser.
+
+## Live phishing test -> My Inbox -> Results walkthrough (backend mode)
+
+1. In Window B (`rokafor`), open **Phishing Tests** -> **Create Phishing Test**, pick a template, select **All General Users**, and choose **Send Now**.
+2. Watch **My Inbox** in Window A (`jmorales`) receive the simulated email immediately via SSE.
+3. Open it and click **Open link** (records Opened + Clicked in UC24 and opens `/aware/:testId`) or **Report Phishing** (records Reported in UC24).
+4. In Window B, open the test's **Results** page to see live per-user outcomes updated in SQLite.
 
 ## Classify, block, and purge walkthrough
 

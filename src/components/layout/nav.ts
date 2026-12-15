@@ -61,6 +61,7 @@ export const HOME: Record<Role, string> = {
 const shared: NavSection = {
   title: 'Resources',
   items: [
+    { to: '/inbox', label: 'My Inbox', icon: Inbox },
     { to: '/kb', label: 'Knowledge Base', icon: BookOpen, end: true },
     { to: '/bulletins', label: 'Bulletins', icon: Megaphone },
     { to: '/advisories', label: 'Advisories', icon: ShieldAlert },

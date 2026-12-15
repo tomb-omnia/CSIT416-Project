@@ -16,5 +16,6 @@ import { bulletins } from './bulletins'
 import { advisories } from './advisories'
 import { training } from './training'
 import { checkup } from './checkup'
+import { inbox } from './inbox'
 
-export const units = { auth, notifications, email, admin, scans, verify, purge, tests, incidents, investigations, kb, bulletins, advisories, training, checkup }
+export const units = { auth, notifications, email, admin, scans, verify, purge, tests, incidents, investigations, kb, bulletins, advisories, training, checkup, inbox }

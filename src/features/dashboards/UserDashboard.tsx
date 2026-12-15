@@ -1,7 +1,7 @@
 // User Dashboard (General User landing page).
 
 import { Link } from 'react-router-dom'
-import { HeartPulse, Link2, Mail, Paperclip, Phone, UserCheck, Megaphone, ShieldCheck, GraduationCap } from 'lucide-react'
+import { HeartPulse, Inbox, Link2, Mail, Paperclip, Phone, UserCheck, Megaphone, ShieldCheck, GraduationCap } from 'lucide-react'
 import { useDemo, useMe } from '../../store/DemoStore'
 import { Card, TileGrid } from '../../components/ui/Card'
 import { HeroPanel, LiveClock, LiveFeed, PostureRing, greeting, timeAgo, type FeedItem } from '../../components/ui/Immersive'
@@ -22,6 +22,7 @@ export default function UserDashboard() {
   const progress = allMine.length === 0 ? 100 : Math.round((completed / allMine.length) * 100)
   const myReports = state.reports.filter((r) => r.reporter === me.username)
   const myScans = state.scans.filter((s) => s.username === me.username)
+  const unreadInbox = state.inbox.filter((m) => m.recipient === me.username && !m.purged && !m.read).length
 
   const activity: FeedItem[] = [
     ...myReports.map((r) => ({
@@ -84,6 +85,7 @@ export default function UserDashboard() {
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Quick actions</h2>
       <TileGrid
         tiles={[
+          { to: '/inbox', label: 'My Inbox', description: 'Read messages and report suspicious emails directly.', icon: Inbox, badge: unreadInbox },
           { to: '/report/email', label: 'Report Suspicious Email', description: 'Send a suspicious email to the security team.', icon: Mail },
           { to: '/report/phone-text', label: 'Report Phone/Text Incident', description: 'Report a scam call or text message.', icon: Phone },
           { to: '/scan/link', label: 'Scan Link', description: 'Check a link before you open it.', icon: Link2 },

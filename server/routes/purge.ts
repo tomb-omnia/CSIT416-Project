@@ -27,7 +27,11 @@ export function purgeRoutes(db: DB) {
       // Another officer purged the same emails after this search ran.
       if (!plan.purged.length && !failed.length) throw conflict(PURGE_MESSAGES.alreadyPurged)
       const markPurged = db.prepare('UPDATE mailbox SET purged = 1 WHERE id = ? AND purged = 0')
-      for (const m of plan.purged) markPurged.run(m.id)
+      const purgeInbox = db.prepare('UPDATE inbox_messages SET purged = 1 WHERE purged = 0 AND (mailbox_id = ? OR (lower(sender) = lower(?) AND lower(subject) = lower(?)))')
+      for (const m of plan.purged) {
+        markPurged.run(m.id)
+        purgeInbox.run(m.id, m.sender, m.subject)
+      }
       const resolve = db.prepare('UPDATE reports SET status = ? WHERE id = ?')
       for (const id of plan.resolvedReportIds) resolve.run(PURGED_STATUS, id)
       writeAudit(db, me, 'Email Purged', String(a.criteria ?? 'criteria:'), {
